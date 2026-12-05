@@ -31,19 +31,18 @@ function useScrollOnNavigate() {
 
 /**
  * The page-enter fade is for moving between pages. On the first load the page is already there
- * (prerendered), and fading it in over the light body made dark heroes flash grey, so the fade
- * is switched on (html.routed) only from the first route change, before that page is painted.
+ * (prerendered), and fading it in over the light body made dark heroes flash grey; a language
+ * switch keeps the same page (same <main>), so it does not fade either — only its titles rise again.
+ * The fade is switched on (html.routed) at the first change of page, before that page is painted.
  */
 function useRouteFade() {
-  const { pathname } = useLocation();
-  const first = useRef(true);
+  const page = stripLang(useLocation().pathname);
+  const previous = useRef(page);
   useBrowserLayoutEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (page === previous.current) return;
+    previous.current = page;
     document.documentElement.classList.add('routed');
-  }, [pathname]);
+  }, [page]);
 }
 
 /** Links from the previous site used ?lang=ru; the language now lives in the path. */

@@ -19,7 +19,9 @@ export function SplitText({ text, start = 0, className, accentStop }: SplitTextP
   let i = start;
   const words = text.split(' ');
   return (
-    <span className={cx('split', className)} aria-hidden="true">
+    // Keyed by the text: when it changes (another language), every letter is new and the whole
+    // line rises again together, instead of only the letters that did not exist before.
+    <span key={text} className={cx('split', className)} aria-hidden="true">
       {words.map((word, w) => (
         <Fragment key={w}>
         <span className="split__w">

@@ -16,10 +16,15 @@ interface CounterProps {
  */
 export function Counter({ value, format = (n) => String(Math.round(n)), duration = 1800, delay = 0, className }: CounterProps) {
   const ref = useRef<HTMLSpanElement>(null);
+  // The formatter is read through a ref: callers often pass a new function on every render
+  // (a language switch, for one), which must not restart the count.
+  const formatRef = useRef(format);
+  formatRef.current = format;
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !canAnimate() || !('IntersectionObserver' in window)) return;
+    const format = (n: number) => formatRef.current(n);
     // Hold at zero until it is seen, unless it is already on screen.
     const r = el.getBoundingClientRect();
     const onScreen = r.top < window.innerHeight && r.bottom > 0;
@@ -53,7 +58,7 @@ export function Counter({ value, format = (n) => String(Math.round(n)), duration
       clearTimeout(timer);
       el.textContent = format(value);
     };
-  }, [value, duration, delay, format]);
+  }, [value, duration, delay]);
 
   return (
     <span ref={ref} className={className}>
