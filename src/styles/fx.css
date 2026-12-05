@@ -118,55 +118,6 @@ html.lenis body { height: auto; }
   box-shadow: 0 0 12px rgba(214, 106, 53, 0.6);
 }
 
-/* ---- Cursor ring (fine pointers only) ---- */
-
-.fx-cursor { display: none; }
-.has-cursor .fx-cursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 150;
-  display: block;
-  pointer-events: none;
-  mix-blend-mode: difference;
-}
-.fx-cursor__ring {
-  position: absolute;
-  top: -18px;
-  left: -18px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  opacity: 0;
-  transform: scale(0.4);
-  transition: transform 0.45s var(--ease-out), opacity 0.3s var(--ease), background-color 0.3s var(--ease), border-color 0.3s;
-}
-.fx-cursor.is-on .fx-cursor__ring { opacity: 1; transform: scale(1); }
-.fx-cursor.is-hover .fx-cursor__ring { transform: scale(1.8); background: rgba(255, 255, 255, 0.95); border-color: transparent; }
-.fx-cursor.is-down .fx-cursor__ring { transform: scale(0.75); }
-.fx-cursor.is-label { mix-blend-mode: normal; }
-.fx-cursor.is-label .fx-cursor__ring {
-  transform: scale(2.6);
-  background: var(--orange);
-  border-color: var(--orange);
-}
-.fx-cursor__label {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform: translate(-50%, -50%) scale(0.6);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--graphite);
-  opacity: 0;
-  transition: opacity 0.25s var(--ease), transform 0.45s var(--ease-out);
-}
-.fx-cursor.is-label .fx-cursor__label { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-
 /* ---- Buttons: magnetic lean and a light sweep ---- */
 
 .btn {
@@ -797,7 +748,6 @@ html.lenis body { height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   #intro,
-  .fx-cursor,
   .hero__canvas,
   .hero__grain,
   .hero__scroll,

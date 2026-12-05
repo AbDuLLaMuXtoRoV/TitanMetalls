@@ -139,7 +139,7 @@ export function SizeChart() {
         </div>
 
         <div ref={rootRef} className={cx('schart__body', drawn && 'is-drawn')}>
-          <div className="schart__plot" data-cursor={c.cta.split(' ')[0]}>
+          <div className="schart__plot">
             <div className="schart__scroll">
             <svg
               ref={svgRef}
