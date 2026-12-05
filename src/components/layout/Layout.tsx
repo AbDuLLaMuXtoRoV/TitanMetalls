@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation, useNavigationType } from 'react-router';
 import { isLang, localePath, stripLang, useI18n } from '../../i18n';
 import { Fx } from '../fx/Fx';
@@ -29,6 +29,23 @@ function useScrollOnNavigate() {
   }, [pathname, hash]);
 }
 
+/**
+ * The page-enter fade is for moving between pages. On the first load the page is already there
+ * (prerendered), and fading it in over the light body made dark heroes flash grey, so the fade
+ * is switched on (html.routed) only from the first route change, before that page is painted.
+ */
+function useRouteFade() {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useBrowserLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    document.documentElement.classList.add('routed');
+  }, [pathname]);
+}
+
 /** Links from the previous site used ?lang=ru; the language now lives in the path. */
 function useLegacyLangRedirect(): string | null {
   const { pathname, search, hash } = useLocation();
@@ -46,6 +63,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const legacy = useLegacyLangRedirect();
   useScrollOnNavigate();
+  useRouteFade();
 
   if (legacy) return <Navigate to={legacy} replace />;
 

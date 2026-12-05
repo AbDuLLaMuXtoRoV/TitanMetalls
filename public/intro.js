@@ -1,15 +1,38 @@
-/* Shows the opening curtain on the first page of a visit only. Runs before paint (no inline scripts: CSP).
+/* Runs before the first paint (a file, not inline, for the CSP).
  *
- * Two classes, removed at different times:
- *   has-intro  — the curtain is on screen (removed when it has lifted);
- *   intro-seen — the hero animations wait for the curtain (removed only after they have all finished,
- *                so changing their delays never cuts one short, and later pages animate at normal speed).
- * data-intro-at records when the curtain started, so the 3D hero can wait until the entrance is over.
+ * 1. hero-3d — set when the device is expected to run the live 3D hero (motion allowed, WebGL
+ *    present, not a low-end or data-saving device). The hero then starts dark instead of showing
+ *    the photograph and swapping it out; the photograph returns only if the 3D cannot run
+ *    (Home.tsx removes the class).
+ *
+ * 2. The opening curtain, on the first page of a visit only. Two classes, removed at different times:
+ *      has-intro  — the curtain is on screen (removed when it has lifted);
+ *      intro-seen — the hero animations wait for the curtain (removed only after they have all
+ *                   finished, so changing their delays never cuts one short, and later pages
+ *                   animate at normal speed).
+ *    data-intro-at records when the curtain started, so the 3D fly-in can begin as it lifts.
  */
 (function () {
   var root = document.documentElement;
+  var still = false;
   try {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || sessionStorage.getItem('tm-intro')) return;
+    still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) {
+    /* assume motion is fine */
+  }
+
+  try {
+    var nav = navigator;
+    var lowEnd =
+      (nav.connection && nav.connection.saveData) || (nav.hardwareConcurrency || 8) <= 2 || (nav.deviceMemory || 8) < 4;
+    if (!still && !lowEnd && 'WebGLRenderingContext' in window) root.classList.add('hero-3d');
+  } catch (e) {
+    /* the photograph stays */
+  }
+
+  if (still) return;
+  try {
+    if (sessionStorage.getItem('tm-intro')) return;
     sessionStorage.setItem('tm-intro', '1');
     root.classList.add('has-intro', 'intro-seen');
     root.setAttribute('data-intro-at', String(Math.round(performance.now())));

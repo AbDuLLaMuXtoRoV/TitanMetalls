@@ -21,59 +21,46 @@ import { seamlessDiameters } from '../data/pipe-sizes';
 
 const HeroScene = lazy(() => import('../components/fx/HeroScene'));
 
-/** A device that asks for less data or is clearly low-end keeps the photograph. */
-function lowEndDevice(): boolean {
-  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-  return !!nav.connection?.saveData || (nav.hardwareConcurrency ?? 8) <= 2 || (nav.deviceMemory ?? 8) < 4;
-}
-
 /**
- * WebGL is worth starting only with motion allowed, a capable device and a context available.
- * Devices that pass but turn out slow are caught by HeroScene's own frame-rate watch.
+ * The live 3D hero runs when public/intro.js marked the page hero-3d before the first paint
+ * (motion allowed, WebGL present, not a low-end device) and a WebGL context really opens.
+ * Otherwise, or if the scene later turns out too slow, the class is removed and the
+ * photograph fades in instead.
  */
-function useLiveHero(): boolean {
+function useLiveHero(): [boolean, () => void] {
   const [live, setLive] = useState(false);
+  const giveUp = () => {
+    document.documentElement.classList.remove('hero-3d');
+    setLive(false);
+  };
   useEffect(() => {
-    if (!canAnimate() || lowEndDevice()) return;
+    if (!document.documentElement.classList.contains('hero-3d')) return;
+    let ok = false;
     try {
       const probe = document.createElement('canvas');
-      if (!probe.getContext('webgl2') && !probe.getContext('webgl')) return;
+      ok = !!(probe.getContext('webgl2') || probe.getContext('webgl'));
     } catch {
-      return; // the photograph stays
+      /* no WebGL */
     }
-    // Setting up WebGL (shaders, lighting) can hold the main thread for a moment on a first
-    // visit, so it waits until the curtain and the title have finished animating, then for an
-    // idle moment. Until then the photograph is the hero; the 3D fades in over it.
-    const root = document.documentElement;
-    const introAt = Number(root.getAttribute('data-intro-at'));
-    const settled = root.classList.contains('has-intro') && Number.isFinite(introAt) ? introAt + 3800 : 1900;
-    let idle = 0;
-    const timer = window.setTimeout(() => {
-      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(() => setLive(true), { timeout: 800 });
-      else setLive(true);
-    }, Math.max(0, settled - performance.now()));
-    return () => {
-      clearTimeout(timer);
-      if (idle) window.cancelIdleCallback(idle);
-    };
+    if (ok) setLive(true);
+    else document.documentElement.classList.remove('hero-3d');
   }, []);
-  return live;
+  return [live, giveUp];
 }
 
 function Hero() {
   const { t } = useI18n();
   const h = t.home.hero;
-  const live = useLiveHero();
+  const [live, giveUp] = useLiveHero();
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
   return (
-    <section className={cx('hero theme-dark', ready && !failed && 'hero--live')}>
+    <section className={cx('hero theme-dark', live && ready && 'hero--live')}>
       <div className="hero__media" aria-hidden="true">
         <Photo image="hero-pipes" alt="" eager still sizes="100vw" focus="50% 55%" />
       </div>
-      {live && !failed && (
+      {live && (
         <Suspense fallback={null}>
-          <HeroScene onReady={() => setReady(true)} onError={() => setFailed(true)} />
+          <HeroScene onReady={() => setReady(true)} onError={giveUp} />
         </Suspense>
       )}
       <div className="hero__grain" aria-hidden="true" />

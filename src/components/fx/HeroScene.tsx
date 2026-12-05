@@ -81,14 +81,22 @@ const TOO_SLOW_MS = 40;
 const WINDOW = 45;
 const SETTLE = 12;
 
+/** With the opening curtain on screen, the pipes fly in as it lifts, just after the title letters have been set moving (see public/intro.js). */
+function waitForCurtain(): number {
+  const root = document.documentElement;
+  const shown = Number(root.getAttribute('data-intro-at'));
+  if (!root.classList.contains('has-intro') || !Number.isFinite(shown)) return 0;
+  return Math.max(0, shown + 1800 - performance.now());
+}
+
 /**
  * The homepage hero: a bundle of steel pipe rendered live. The pipes slide into place on load,
  * breathe slowly, and an orange work light follows the pointer across the cut ends.
  * Loaded on demand so the rest of the site does not carry three.js; pauses when off screen.
  *
- * Smoothness: the homepage mounts this only once its entrance animations are over (Home.tsx).
- * Shaders are compiled and the first frame is drawn while the canvas is still transparent, and
- * the fly-in clock starts only after that, so set-up work never lands in the middle of the animation. The frame rate is then watched: a slow device gets a lower
+ * Smoothness: set-up runs behind the opening curtain when there is one. Shaders are compiled and
+ * the first frame is drawn while the canvas is still transparent, and the fly-in clock starts only
+ * after that (and not before the curtain lifts), so set-up work never lands in the middle of the animation. The frame rate is then watched: a slow device gets a lower
  * resolution, and one that is still too slow gets the photograph back.
  */
 export default function HeroScene({ onReady, onError }: HeroSceneProps) {
@@ -259,6 +267,7 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
 
     // Warm-up, off screen: compile every shader (in parallel where the browser allows it),
     // then draw one frame so buffers and textures are uploaded before anything moves.
+    let timer = 0;
     (async () => {
       try {
         await renderer.compileAsync(scene, camera);
@@ -268,8 +277,10 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
       if (disposed) return;
       place(0);
       renderer.render(scene, camera);
-      live = true;
-      sync();
+      timer = window.setTimeout(() => {
+        live = true;
+        sync();
+      }, waitForCurtain());
     })();
 
     const move = (event: PointerEvent) => {
@@ -280,6 +291,7 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
 
     return () => {
       disposed = true;
+      clearTimeout(timer);
       renderer.setAnimationLoop(null);
       visibility.disconnect();
       resizeObserver.disconnect();

@@ -203,7 +203,7 @@ main:focus { outline: none; }
 
 .section { padding-block: var(--section); }
 
-.page { animation: page-in 0.7s var(--ease) both; }
+.routed .page { animation: page-in 0.7s var(--ease) both; } /* from the first route change on (Layout.tsx) */
 
 /* A hairline sweeps across the top on every route change */
 
