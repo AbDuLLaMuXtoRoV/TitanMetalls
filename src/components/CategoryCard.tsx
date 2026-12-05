@@ -30,8 +30,11 @@ export function CategoryCard({ category, size = 'std', sizes = '(max-width: 720p
 
   return (
     <article className={cx('ccard', `ccard--${size}`, className)}>
-      <LocalLink to={`/products/${category.slug}`} className="ccard__link">
-        <Photo image={category.image} alt="" ratio={ratio} sizes={sizes} focus={category.focus} className="ccard__photo" />
+      <LocalLink to={`/products/${category.slug}`} className="ccard__link" data-cursor="">
+        <div className="ccard__frame">
+          <Photo image={category.image} alt="" ratio={ratio} sizes={sizes} focus={category.focus} className="ccard__photo" />
+          <span className="ccard__glare" aria-hidden="true" />
+        </div>
         <div className="ccard__body">
           <div className="ccard__meta" aria-hidden="true">
             <span className="ccard__index">{catalogIndex(category)}</span>

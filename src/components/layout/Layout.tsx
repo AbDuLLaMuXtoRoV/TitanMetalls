@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigationType } from 'react-router';
 import { isLang, localePath, stripLang, useI18n } from '../../i18n';
+import { Fx } from '../fx/Fx';
 import { Footer } from './Footer';
 import { Header } from './Header';
 
@@ -53,6 +54,7 @@ export function Layout() {
       <a className="skip-link" href="#main">
         {t.common.skipToContent}
       </a>
+      <Fx />
       <Header />
       {/* The key restarts the page-enter transition on every route change. */}
       <main id="main" key={stripLang(pathname)} className="page" tabIndex={-1}>

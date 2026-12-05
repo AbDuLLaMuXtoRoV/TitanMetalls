@@ -11,6 +11,7 @@ import './styles/catalog.css';
 import './styles/pages.css';
 import './styles/form.css';
 import './styles/selector.css';
+import './styles/fx.css';
 import App from './App';
 import { I18nProvider } from './i18n';
 

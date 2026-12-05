@@ -623,6 +623,32 @@ export const en = {
     home: 'Go to the homepage',
   },
 
+  fx: {
+    view: 'View',
+    open: 'Open',
+    scroll: 'Scroll',
+    stats: {
+      title: 'The range in figures.',
+      years: 'years on the steel pipe market of Uzbekistan',
+      categories: 'product categories, from pipes to sheet steel',
+      sizes: 'seamless pipe sizes in the current price list',
+      range: 'outside diameters of seamless pipe, mm',
+    },
+    chart: {
+      eyebrow: 'Seamless pipe · GOST 8732-78 · steel 20',
+      title: 'Every size in the price list, on one chart.',
+      text: 'Each point is a pipe we supply: outside diameter across, wall thickness up. The larger the point, the heavier a metre. Point at one to see its weight — click to open it in the pipe selector.',
+      xAxis: 'Outside diameter, mm (log scale)',
+      yAxis: 'Wall, mm',
+      label: 'Chart of all seamless pipe sizes in the price list: outside diameter against wall thickness',
+      empty: 'Point at a size',
+      heaviest: 'Heaviest metre',
+      lightest: 'Lightest metre',
+      cta: 'Open in the pipe selector',
+      sizeLegend: 'Point size — weight of a metre',
+    },
+  },
+
   footer: {
     products: 'Products',
     company: 'Company',

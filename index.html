@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#17191B" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Opening curtain, first page of a visit only (public/intro.js; a file, not inline, for the CSP). -->
+    <script src="/intro.js"></script>
     <!--seo:start-->
     <title>TITAN METALLS — Steel pipes and metal products in Uzbekistan</title>
     <meta name="description" content="Metal trading and supply in Uzbekistan." />
@@ -23,6 +25,16 @@
     <!--seo:end-->
   </head>
   <body>
+    <div id="intro" aria-hidden="true">
+      <div class="intro__panel intro__panel--accent"></div>
+      <div class="intro__panel"></div>
+      <div class="intro__content">
+        <svg class="intro__mark" viewBox="0 0 40 40"><path fill="currentColor" d="M2 3h36v7H23.5v6L20 20l-3.5-4v-6H2z"/><path fill="#d66a35" d="M2 14h7l11 12.5L31 14h7v23h-7V24.6L20 37 9 24.6V37H2z"/></svg>
+        <div class="intro__word"><span><b>TITAN</b> METALLS</span></div>
+        <div class="intro__meter"></div>
+        <div class="intro__count"></div>
+      </div>
+    </div>
     <div id="root"><!--app--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { LocalLink } from './LocalLink';
 import { Photo } from './Photo';
+import { SplitText } from '../fx/SplitText';
 
 export interface Crumb {
   label: string;
@@ -44,7 +45,7 @@ interface PageHeroProps {
 /** Dark opening band of an inner page: photographic when an image is given, otherwise compact. */
 export function PageHero({ title, lead, image, focus, crumbs, children, className }: PageHeroProps) {
   return (
-    <section className={cx('page-hero theme-dark', image ? 'page-hero--image' : 'page-hero--plain', className)}>
+    <section className={cx('page-hero theme-dark', image ? 'page-hero--image' : 'page-hero--plain', className)} data-spotlight>
       {image && (
         <div className="page-hero__media" aria-hidden="true">
           <Photo image={image} alt="" eager still focus={focus} sizes="100vw" />
@@ -52,8 +53,8 @@ export function PageHero({ title, lead, image, focus, crumbs, children, classNam
       )}
       <div className="wrap page-hero__inner">
         {crumbs && <Breadcrumbs items={crumbs} className="rise" />}
-        <h1 className="t-h1 page-hero__title rise" style={{ animationDelay: '60ms' }}>
-          {title}
+        <h1 className="t-h1 page-hero__title" aria-label={title}>
+          <SplitText text={title} accentStop />
         </h1>
         {(lead || children) && (
           <div className="page-hero__foot rise" style={{ animationDelay: '160ms' }}>

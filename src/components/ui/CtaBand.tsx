@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { SITE } from '../../data/site';
 import { useI18n } from '../../i18n';
 import { cx } from '../../lib/cx';
@@ -17,7 +18,12 @@ interface CtaBandProps {
 export function CtaBand({ title, text, quoteTo = '/quote', quoteLabel, theme = 'charcoal' }: CtaBandProps) {
   const { t } = useI18n();
   return (
-    <section className={cx('cta', `theme-${theme}`)}>
+    <section className={cx('cta', `theme-${theme}`)} data-spotlight>
+      <div className="cta__rings" aria-hidden="true">
+        {Array.from({ length: 7 }, (_, i) => (
+          <span key={i} style={{ '--i': i } as CSSProperties} />
+        ))}
+      </div>
       <div className="wrap cta__inner">
         <Reveal as="h2" className="cta__title">
           {title}

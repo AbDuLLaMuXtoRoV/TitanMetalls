@@ -623,6 +623,32 @@ export const uz: Dictionary = {
     home: "Boş sahifaga",
   },
 
+  fx: {
+    view: "Köriş",
+    open: "Oçiş",
+    scroll: "Pastga",
+    stats: {
+      title: "Assortiment raqamlarda.",
+      years: "yil Özbekiston pölat quvurlar bozorida",
+      categories: "mahsulot toifasi — quvurlardan pölat listgaça",
+      sizes: "çoksiz quvur ölçami amaldagi narxnomada",
+      range: "çoksiz quvurlarning taşqi diametrlari, mm",
+    },
+    chart: {
+      eyebrow: "Çoksiz quvurlar · GOST 8732-78 · 20-pölat",
+      title: "Butun narxnoma — bitta grafikda.",
+      text: "Har bir nuqta — biz yetkazib beradigan quvur: gorizontal böyiça taşqi diametr, vertikal böyiça devor qalinligi. Nuqta qançalik katta bölsa, metr şunçalik oğir. Oğirligini köriş uçun nuqta ustiga olib boring, tanlagiçda oçiş uçun bosing.",
+      xAxis: "Taşqi diametr, mm (logarifmik şkala)",
+      yAxis: "Devor, mm",
+      label: "Narxnomadagi barça çoksiz quvur ölçamlari grafigi: taşqi diametr va devor qalinligi",
+      empty: "Ölçam ustiga olib boring",
+      heaviest: "Eng oğir metr",
+      lightest: "Eng yengil metr",
+      cta: "Tanlagiçda oçiş",
+      sizeLegend: "Nuqta ölçami — metr oğirligi",
+    },
+  },
+
   footer: {
     products: "Mahsulotlar",
     company: "Kompaniya",

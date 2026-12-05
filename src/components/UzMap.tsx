@@ -47,7 +47,7 @@ function arc(x: number, y: number): { d: string; length: number } {
  * Uzbekistan with the regional centres, and lines drawn out from Tashkent when the map
  * scrolls into view. It illustrates nationwide delivery; it does not claim routes or depots.
  */
-export function UzMap({ className, caption = true }: { className?: string; caption?: boolean }) {
+export function UzMap({ className, caption = true, live = false }: { className?: string; caption?: boolean; live?: boolean }) {
   const { t } = useI18n();
   const others = UZ_CITIES.filter((c) => c.key !== 'tashkent');
   const longest = Math.max(...others.map((c) => arc(c.x, c.y).length));
@@ -75,6 +75,27 @@ export function UzMap({ className, caption = true }: { className?: string; capti
               );
             })}
           </g>
+          {live && (
+            <g className="uzmap__trucks" aria-hidden="true">
+              {others.map((c, i) => {
+                const { d, length } = arc(c.x, c.y);
+                const dur = `${(2.4 + (length / longest) * 2.2).toFixed(2)}s`;
+                const begin = `${(2.2 + i * 0.37).toFixed(2)}s`;
+                return (
+                  <g key={c.key}>
+                    <circle r="9" className="uzmap__truck-glow">
+                      <animateMotion dur={dur} begin={begin} repeatCount="indefinite" path={d} />
+                      <animate attributeName="opacity" values="0;0.5;0.5;0" keyTimes="0;0.12;0.85;1" dur={dur} begin={begin} repeatCount="indefinite" />
+                    </circle>
+                    <circle r="4" className="uzmap__truck">
+                      <animateMotion dur={dur} begin={begin} repeatCount="indefinite" path={d} />
+                      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.85;1" dur={dur} begin={begin} repeatCount="indefinite" />
+                    </circle>
+                  </g>
+                );
+              })}
+            </g>
+          )}
           <g className="uzmap__cities">
             {others.map((c) => {
               const l = LABELS[c.key];
