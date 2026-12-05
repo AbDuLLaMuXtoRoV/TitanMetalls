@@ -156,7 +156,7 @@ html.lenis body { height: auto; }
   animation-delay: calc(var(--split-base, 120ms) + var(--i) * var(--split-step, 24ms));
 }
 .split__c--accent { color: var(--orange); }
-.has-intro .split__c { --split-base: 1550ms; }
+.intro-seen .split__c { --split-base: 1550ms; }
 
 @keyframes char-rise {
   from {
@@ -172,7 +172,7 @@ html.lenis body { height: auto; }
 
 .page-hero__title { --split-step: 18ms; }
 .page-hero__title .split__c { --split-base: 140ms; }
-.has-intro .page-hero__title .split__c { --split-base: 1550ms; }
+.intro-seen .page-hero__title .split__c { --split-base: 1550ms; }
 
 /* ---- Live hero ---- */
 
@@ -220,8 +220,8 @@ html.lenis body { height: auto; }
 
 .rise--late { animation-delay: 700ms; }
 .rise--later { animation-delay: 950ms; }
-.has-intro .hero .rise--late { animation-delay: 2050ms; }
-.has-intro .hero .rise--later { animation-delay: 2300ms; }
+.intro-seen .hero .rise--late { animation-delay: 2050ms; }
+.intro-seen .hero .rise--later { animation-delay: 2300ms; }
 
 .hero__indicator b { color: var(--offwhite); }
 
@@ -229,7 +229,7 @@ html.lenis body { height: auto; }
   animation: rise 0.9s var(--ease-out) both;
   animation-delay: calc(1000ms + var(--n) * 60ms);
 }
-.has-intro .hero__index li { animation-delay: calc(2350ms + var(--n) * 60ms); }
+.intro-seen .hero__index li { animation-delay: calc(2350ms + var(--n) * 60ms); }
 .hero__index a { position: relative; }
 .hero__index a::before {
   content: '';
@@ -260,7 +260,7 @@ html.lenis body { height: auto; }
   color: var(--steel);
   animation: rise 1s var(--ease-out) 1.4s both;
 }
-.has-intro .hero__scroll { animation-delay: 2.6s; }
+.intro-seen .hero__scroll { animation-delay: 2.6s; }
 .hero__scroll i {
   position: relative;
   width: 1px;

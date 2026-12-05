@@ -21,7 +21,7 @@ function ringGeometry(inner: number) {
   shape.holes.push(hole);
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: LENGTH,
-    curveSegments: 44,
+    curveSegments: 32,
     bevelEnabled: true,
     bevelSize: bevel,
     bevelThickness: bevel,
@@ -74,11 +74,22 @@ function packBundle(compact: boolean): Pipe[] {
   }
   return pipes;
 }
+/** Average frame time (ms) above which the scene lowers its resolution, and above which, at the lowest, it hands back to the photograph. */
+const SLOW_MS = 24;
+const TOO_SLOW_MS = 40;
+/** Frames per quality check, and frames ignored after a change while the GPU settles. */
+const WINDOW = 45;
+const SETTLE = 12;
 
 /**
  * The homepage hero: a bundle of steel pipe rendered live. The pipes slide into place on load,
  * breathe slowly, and an orange work light follows the pointer across the cut ends.
  * Loaded on demand so the rest of the site does not carry three.js; pauses when off screen.
+ *
+ * Smoothness: the homepage mounts this only once its entrance animations are over (Home.tsx).
+ * Shaders are compiled and the first frame is drawn while the canvas is still transparent, and
+ * the fly-in clock starts only after that, so set-up work never lands in the middle of the animation. The frame rate is then watched: a slow device gets a lower
+ * resolution, and one that is still too slow gets the photograph back.
  */
 export default function HeroScene({ onReady, onError }: HeroSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -99,7 +110,9 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
       return;
     }
     const compact = window.innerWidth < 720;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 1.75));
+    let ratio = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.5);
+    const minRatio = Math.min(ratio, 0.75);
+    renderer.setPixelRatio(ratio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -108,7 +121,7 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0x17191b, 13, 24);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const environment = pmrem.fromScene(new RoomEnvironment(), 0).texture;
     scene.environment = environment;
     scene.environmentIntensity = 0.32;
 
@@ -153,22 +166,11 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
     resizeObserver.observe(canvas);
     resize();
 
-    const start = performance.now();
-    let readySent = false;
-
-    const frame = (now: number) => {
-      const t = (now - start) / 1000;
-
-      eased.x += (pointer.x - eased.x) * 0.05;
-      eased.y += (pointer.y - eased.y) * 0.05;
-
-      // Scroll: as the hero leaves, the camera pushes into the bundle.
-      const hero = canvas.parentElement;
-      const progress = hero ? Math.min(1, Math.max(0, window.scrollY / hero.clientHeight)) : 0;
-
+    /** Places every pipe for time t (seconds since the fly-in began). */
+    const place = (t: number) => {
       for (let i = 0; i < pipes.length; i++) {
         const p = pipes[i];
-        const k = Math.min(1, Math.max(0, (t - 0.35 - p.delay) / 1.5));
+        const k = Math.min(1, Math.max(0, (t - 0.15 - p.delay) / 1.5));
         const arrive = 1 - Math.pow(1 - k, 4); // ease-out quart
         const z = p.z + Math.sin(t * 0.55 + p.phase) * 0.12 - (1 - arrive) * 16;
         dummy.position.set(p.x, p.y, z);
@@ -177,7 +179,57 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
         mesh.setMatrixAt(i, dummy.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
+    };
 
+    let disposed = false;
+    let live = false; // set once the warm-up is done
+    let stopped = false; // set when the device is too slow and the photograph takes over
+    let start = -1;
+    let readySent = false;
+    let last = 0;
+    let samples = 0;
+    let total = 0;
+    let settle = SETTLE;
+
+    /** Lowers the resolution while the frame rate is poor; gives up if even the lowest is too slow. */
+    const watch = (now: number) => {
+      if (last) {
+        if (settle > 0) settle--;
+        else {
+          total += now - last;
+          samples++;
+        }
+      }
+      last = now;
+      if (samples < WINDOW) return;
+      const avg = total / samples;
+      total = samples = 0;
+      settle = SETTLE;
+      if (avg > SLOW_MS && ratio > minRatio) {
+        ratio = Math.max(minRatio, ratio - 0.25);
+        renderer.setPixelRatio(ratio);
+        resize();
+      } else if (avg > TOO_SLOW_MS) {
+        stopped = true;
+        renderer.setAnimationLoop(null);
+        errorRef.current?.();
+      }
+    };
+
+    const frame = (now: number) => {
+      if (start < 0) start = now;
+      const t = (now - start) / 1000;
+      watch(now);
+      if (stopped) return;
+
+      eased.x += (pointer.x - eased.x) * 0.05;
+      eased.y += (pointer.y - eased.y) * 0.05;
+
+      // Scroll: as the hero leaves, the camera pushes into the bundle.
+      const hero = canvas.parentElement;
+      const progress = hero ? Math.min(1, Math.max(0, window.scrollY / hero.clientHeight)) : 0;
+
+      place(t);
       rig.rotation.y = -0.38 + eased.x * 0.16 + progress * 0.22;
       rig.rotation.x = 0.14 - eased.y * 0.1 + progress * 0.08;
       camera.position.z = 14 - progress * 4.5;
@@ -194,8 +246,9 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
 
     let onScreen = true;
     const sync = () => {
-      const run = onScreen && document.visibilityState === 'visible';
+      const run = live && !stopped && onScreen && document.visibilityState === 'visible';
       renderer.setAnimationLoop(run ? frame : null);
+      if (!run) last = 0; // a pause is not a slow frame
     };
     const visibility = new IntersectionObserver((entries) => {
       onScreen = entries.some((e) => e.isIntersecting);
@@ -203,7 +256,21 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
     });
     visibility.observe(canvas);
     document.addEventListener('visibilitychange', sync);
-    sync();
+
+    // Warm-up, off screen: compile every shader (in parallel where the browser allows it),
+    // then draw one frame so buffers and textures are uploaded before anything moves.
+    (async () => {
+      try {
+        await renderer.compileAsync(scene, camera);
+      } catch {
+        /* compiled on the first frame instead */
+      }
+      if (disposed) return;
+      place(0);
+      renderer.render(scene, camera);
+      live = true;
+      sync();
+    })();
 
     const move = (event: PointerEvent) => {
       pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
@@ -212,6 +279,7 @@ export default function HeroScene({ onReady, onError }: HeroSceneProps) {
     window.addEventListener('pointermove', move, { passive: true });
 
     return () => {
+      disposed = true;
       renderer.setAnimationLoop(null);
       visibility.disconnect();
       resizeObserver.disconnect();
