@@ -1,0 +1,492 @@
+/* ==========================================================================
+   Pipe selector — drawing, size table, converter. Designed for dark sections.
+   ========================================================================== */
+
+.psel {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas:
+    'view sizes'
+    'view order';
+  column-gap: clamp(2rem, 5vw, 6rem);
+  row-gap: clamp(2.5rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.psel__heading {
+  display: block;
+  margin-bottom: 1rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+/* ---- Drawing + title block ------------------------------------------------ */
+
+.psel__view {
+  grid-area: view;
+  position: sticky;
+  top: calc(4.25rem + 1.5rem);
+}
+
+.psel__figure {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  /* drawing paper: a faint 20px grid */
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 20px);
+}
+
+.pdraw {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.pdraw text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.pdraw__centre {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1;
+  stroke-dasharray: 16 4 2 4;
+}
+.pdraw__wall,
+.pdraw__wall-hatch,
+.pdraw__edge {
+  fill: none;
+  transition: r 0.7s var(--ease-out), stroke-width 0.7s var(--ease-out);
+}
+.pdraw__wall { stroke: rgba(166, 170, 172, 0.16); }
+.pdraw__hatch-line {
+  stroke: var(--steel);
+  stroke-width: 1;
+}
+.pdraw__edge {
+  stroke: var(--fg);
+  stroke-width: 1.6;
+}
+.pdraw__edge--inner { stroke-width: 1.2; }
+.pdraw__dim {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.pdraw__leader { transition: d 0.7s var(--ease-out); }
+.pdraw__tick {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 1.6;
+}
+.pdraw__dot {
+  fill: var(--orange);
+  transition: cx 0.7s var(--ease-out), cy 0.7s var(--ease-out);
+}
+.pdraw__label { fill: var(--fg); }
+
+/* Title block, set like the stamp in the corner of an engineering drawing */
+.psel__stamp {
+  border: 1px solid var(--line-strong);
+}
+.psel__stamp-head {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.1rem 1.25rem 1.2rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.psel__stamp-label,
+.psel__standard {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+.psel__size {
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.psel__size small {
+  margin-left: 0.35em;
+  font-size: 0.4em;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.psel__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.psel__fact {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.9rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.psel__fact:nth-child(odd) { border-right: 1px solid var(--line); }
+.psel__fact:nth-last-child(-n + 2) { border-bottom: 0; }
+.psel__fact dt {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+.psel__fact dd {
+  font-size: 1.375rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.psel__fact dd small {
+  margin-left: 0.3em;
+  font-size: 0.6em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ---- Size table ----------------------------------------------------------- */
+
+.psel__sizes { grid-area: sizes; }
+
+.psel__group + .psel__group { margin-top: 2rem; }
+.psel__group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.psel__group-head h4 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.psel__group-head span {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.psel__chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+}
+.psel__chip {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.psel__chip i {
+  margin-inline: 0.4em;
+  font-style: normal;
+  color: var(--faint);
+}
+.psel__chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg);
+}
+.psel__chip.is-sibling {
+  color: var(--fg);
+}
+.psel__chip[aria-pressed='true'] {
+  background: var(--offwhite);
+  color: var(--graphite);
+}
+.psel__chip[aria-pressed='true'] i { color: var(--ink-faint); }
+
+/* ---- Quantity + actions --------------------------------------------------- */
+
+.psel__order {
+  grid-area: order;
+  display: grid;
+  /* minmax(0, …) stops the large quantity input from widening the column past the screen */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  padding-top: clamp(1.75rem, 3vw, 2.5rem);
+  border-top: 1px solid var(--line-strong);
+}
+
+.psel__qty-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line-strong);
+  transition: border-color 0.3s var(--ease);
+}
+.psel__qty-row:focus-within { border-color: var(--fg); }
+.psel__qty-row input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+  outline: none;
+}
+.psel__qty-row input::placeholder { color: var(--faint); }
+
+.psel__units {
+  display: flex;
+  align-self: center;
+  border: 1px solid var(--line-strong);
+}
+.psel__units button {
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.psel__units button + button { border-left: 1px solid var(--line-strong); }
+.psel__units button:hover { color: var(--fg); }
+.psel__units button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.psel__result {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+  margin-top: 0.85rem;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.psel__result > span {
+  color: var(--muted);
+}
+.psel__result small {
+  font-size: 0.55em;
+  font-weight: 400;
+  color: var(--muted);
+}
+.psel__result em {
+  align-self: center;
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.psel__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+.psel__actions .btn--lg {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+}
+.psel__actions .btn--outline { justify-self: start; }
+.psel__details { justify-self: end; }
+
+.psel__note {
+  max-width: 62ch;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+@media (max-width: 900px) {
+  .psel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'view'
+      'order'
+      'sizes';
+  }
+  .psel__view {
+    position: static;
+    scroll-margin-top: calc(var(--header-h) + 0.75rem);
+  }
+}
+
+@media (max-width: 520px) {
+  .psel__actions { grid-template-columns: 1fr; }
+  .psel__actions .btn--outline { justify-self: stretch; }
+  .psel__details { justify-self: start; }
+  .psel__fact dd { font-size: 1.125rem; }
+  .psel__chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .psel__chip { padding-inline: 0.35rem; font-size: 0.8125rem; }
+  .psel__chip i { margin-inline: 0.2em; }
+}
+
+/* ---- Diameter rule -------------------------------------------------------- */
+
+.dscale { margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+.dscale__label {
+  margin-bottom: 1.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+.dscale__track {
+  position: relative;
+  height: 4rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.dscale__track i {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: var(--offwhite);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.9s var(--ease-out), background-color 0.3s var(--ease);
+}
+.dscale__track i.is-cold { height: 45%; background: var(--steel); }
+.dscale__track i.is-hot { height: 70%; }
+.dscale__track i.is-selected {
+  width: 3px;
+  margin-left: -1px;
+  height: 100%;
+  background: var(--orange);
+}
+.dscale.is-visible .dscale__track i { transform: scaleY(1); }
+.dscale__pointer {
+  position: absolute;
+  top: -1.4rem;
+  padding: 0.15rem 0.4rem;
+  background: var(--orange);
+  color: var(--graphite);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  transition: left 0.6s var(--ease-out);
+}
+.dscale__marks {
+  position: relative;
+  height: 1.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.dscale__marks span {
+  position: absolute;
+  top: 0.6rem;
+  transform: translateX(-50%);
+}
+.dscale__marks span:first-child { transform: none; }
+.dscale__marks span:last-child { transform: translateX(-100%); }
+.dscale__ranges {
+  display: flex;
+  margin-top: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--muted);
+}
+.dscale__ranges span {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dscale__ranges span + span {
+  padding-left: 0.9rem;
+  border-left: 1px solid var(--line-strong);
+  color: var(--fg);
+}
+
+@media (max-width: 720px) {
+  .dscale__marks span:nth-child(even) { display: none; }
+}
+
+/* ---- 3D view -------------------------------------------------------------- */
+
+.p3d {
+  position: relative;
+  aspect-ratio: 400 / 420;
+}
+.p3d__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  /* every touch gesture is handled in Pipe3D: sideways turns the pipe, up/down scrolls the page */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: fade-in 0.8s var(--ease) both;
+}
+.p3d__canvas:active { cursor: grabbing; }
+
+.psel__views {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  display: flex;
+  border: 1px solid var(--line-strong);
+  background: rgba(23, 25, 27, 0.6);
+}
+.psel__views button {
+  min-height: 2rem;
+  padding: 0 0.8rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.psel__views button + button { border-left: 1px solid var(--line-strong); }
+.psel__views button:hover { color: var(--fg); }
+.psel__views button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.psel__hint {
+  position: absolute;
+  left: 0.95rem;
+  bottom: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

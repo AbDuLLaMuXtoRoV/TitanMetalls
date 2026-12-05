@@ -1,0 +1,110 @@
+{
+  "hero-pipes": {
+    "source": "https://images.unsplash.com/photo-1721622045835-51a5447f281c",
+    "license": "Unsplash License"
+  },
+  "about-hero": {
+    "source": "https://images.unsplash.com/photo-1763926025477-423847028860",
+    "license": "Unsplash License"
+  },
+  "delivery-hero": {
+    "source": "https://images.unsplash.com/photo-1766785368863-f2188a8c8b32",
+    "license": "Unsplash License"
+  },
+  "industries-hero": {
+    "source": "https://images.unsplash.com/photo-1609627016501-b862497c7294",
+    "license": "Unsplash License"
+  },
+  "warehouse-racks": {
+    "source": "https://images.unsplash.com/photo-1763926062529-1edf8664c366",
+    "license": "Unsplash License"
+  },
+  "texture-bars": {
+    "source": "https://images.unsplash.com/photo-1682432537957-75aaff7d890a",
+    "license": "Unsplash License"
+  },
+  "cat-steel-pipes": {
+    "source": "https://images.unsplash.com/photo-1605600659873-d808a13e4d2a",
+    "license": "Unsplash License"
+  },
+  "cat-steel-elbows": {
+    "source": "https://images.unsplash.com/photo-1538474705339-e87de81450e8",
+    "license": "Unsplash License"
+  },
+  "cat-steel-flanges": {
+    "source": "https://images.unsplash.com/photo-1769096703936-9766188ab062",
+    "license": "Unsplash License"
+  },
+  "cat-gate-valves": {
+    "source": "https://images.unsplash.com/photo-1759668987649-a2057d0a9f35",
+    "license": "Unsplash License"
+  },
+  "cat-reinforcing-steel-bar": {
+    "source": "https://images.unsplash.com/photo-1794329117362-2d41b1282f47",
+    "license": "Unsplash License"
+  },
+  "cat-steel-angles": {
+    "source": "https://images.unsplash.com/photo-1739105329094-70e964758e05",
+    "license": "Unsplash License"
+  },
+  "cat-steel-channels": {
+    "source": "https://images.unsplash.com/photo-1702388247780-fedec1db0b5d",
+    "license": "Unsplash License"
+  },
+  "cat-wire-rod": {
+    "source": "https://images.unsplash.com/photo-1518994255497-c5f17690567f",
+    "license": "Unsplash License"
+  },
+  "cat-steel-sheets": {
+    "source": "https://images.unsplash.com/photo-1673201159882-725f2b63dc39",
+    "license": "Unsplash License"
+  },
+  "pipe-ends": {
+    "source": "https://images.unsplash.com/photo-1560428105-5eef97beccb0",
+    "license": "Unsplash License"
+  },
+  "stock-racks": {
+    "source": "https://images.unsplash.com/photo-1763926025678-95d196d0ab28",
+    "license": "Unsplash License"
+  },
+  "stock-profiles": {
+    "source": "https://images.unsplash.com/photo-1671022442106-c787685d9fed",
+    "license": "Unsplash License"
+  },
+  "pipes-dark": {
+    "source": "https://images.unsplash.com/photo-1721622045796-d7dd41ef5788",
+    "license": "Unsplash License"
+  },
+  "road-steppe": {
+    "source": "https://images.unsplash.com/photo-1792204022059-d48d79571697",
+    "license": "Unsplash License"
+  },
+  "yard-pipes": {
+    "source": "https://images.unsplash.com/photo-1763950865631-4ca11bebe017",
+    "license": "Unsplash License"
+  },
+  "use-construction": {
+    "source": "https://images.unsplash.com/photo-1562088997-ed2fbeef1cd6",
+    "license": "Unsplash License"
+  },
+  "use-networks": {
+    "source": "https://images.unsplash.com/photo-1647105604066-86ea4247e217",
+    "license": "Unsplash License"
+  },
+  "use-energy": {
+    "source": "https://images.unsplash.com/photo-1635145613344-3e59b1e8afd0",
+    "license": "Unsplash License"
+  },
+  "use-industrial": {
+    "source": "https://images.unsplash.com/photo-1765218933298-dc55fdfb517a",
+    "license": "Unsplash License"
+  },
+  "use-infrastructure": {
+    "source": "https://images.unsplash.com/photo-1722192966931-3f08d917d610",
+    "license": "Unsplash License"
+  },
+  "use-agriculture": {
+    "source": "https://images.unsplash.com/photo-1708796705570-33fd29ef67d0",
+    "license": "Unsplash License"
+  }
+}

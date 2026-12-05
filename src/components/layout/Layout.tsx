@@ -1,0 +1,64 @@
+import { useEffect, useLayoutEffect } from 'react';
+import { Navigate, Outlet, useLocation, useNavigationType } from 'react-router';
+import { isLang, localePath, stripLang, useI18n } from '../../i18n';
+import { Footer } from './Footer';
+import { Header } from './Header';
+
+// useLayoutEffect warns during prerendering; the scroll reset only matters in the browser.
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/** Scrolls to the top on forward navigation, or to the #hash target when one is present. */
+function useScrollOnNavigate() {
+  const { pathname, hash, state } = useLocation();
+  const type = useNavigationType();
+  // Switching language keeps the reader where they were on the page.
+  const keep = (state as { keepScroll?: boolean } | null)?.keepScroll === true;
+
+  useBrowserLayoutEffect(() => {
+    if (type === 'POP' || hash || keep) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname, hash, type, keep]);
+
+  useEffect(() => {
+    if (!hash) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, hash]);
+}
+
+/** Links from the previous site used ?lang=ru; the language now lives in the path. */
+function useLegacyLangRedirect(): string | null {
+  const { pathname, search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  const requested = params.get('lang');
+  if (!requested) return null;
+  params.delete('lang');
+  const rest = params.toString();
+  const target = isLang(requested) ? localePath(requested, stripLang(pathname)) : stripLang(pathname);
+  return target + (rest ? `?${rest}` : '') + hash;
+}
+
+export function Layout() {
+  const { t } = useI18n();
+  const { pathname } = useLocation();
+  const legacy = useLegacyLangRedirect();
+  useScrollOnNavigate();
+
+  if (legacy) return <Navigate to={legacy} replace />;
+
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        {t.common.skipToContent}
+      </a>
+      <Header />
+      {/* The key restarts the page-enter transition on every route change. */}
+      <main id="main" key={stripLang(pathname)} className="page" tabIndex={-1}>
+        <Outlet />
+      </main>
+      <Footer />
+    </>
+  );
+}

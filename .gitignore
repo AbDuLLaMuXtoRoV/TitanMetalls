@@ -1,0 +1,16 @@
+storage
+node_modules
+dist
+*.local
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler
+dist-ssr
+
+# AI design tooling, not part of the site
+.agents
+skills-lock.json
