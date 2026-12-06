@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { seamlessDiameters } from '../data/pipe-sizes';
 import { fill, useI18n, type Lang } from '../i18n';
 import { cx } from '../lib/cx';
@@ -19,9 +19,10 @@ import { SITE } from '../data/site';
 import { telegramLink } from '../lib/telegram';
 import { ButtonAnchor, ButtonLink } from './ui/Button';
 import { Reveal } from './ui/Reveal';
+import { lazyOptional } from '../lib/lazyOptional';
 
 // three.js is only downloaded when the selector comes near the screen.
-const Pipe3D = lazy(() => import('./Pipe3D'));
+const Pipe3D = lazyOptional(() => import('./Pipe3D'));
 
 type View = '3d' | 'drawing';
 

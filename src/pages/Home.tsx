@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CategoryCard, catalogIndex } from '../components/CategoryCard';
 import { Counter } from '../components/fx/Counter';
 import { Marquee } from '../components/fx/Marquee';
@@ -15,11 +15,12 @@ import { SITE } from '../data/site';
 import { useSeo } from '../hooks/useSeo';
 import { useI18n } from '../i18n';
 import { cx, pad } from '../lib/cx';
+import { lazyOptional } from '../lib/lazyOptional';
 import { canAnimate, clamp, viewProgress } from '../lib/motion';
 import { pipeSizes } from '../lib/pipe';
 import { seamlessDiameters } from '../data/pipe-sizes';
 
-const HeroScene = lazy(() => import('../components/fx/HeroScene'));
+const HeroScene = lazyOptional(() => import('../components/fx/HeroScene'));
 
 /**
  * The live 3D hero runs when public/intro.js marked the page hero-3d before the first paint
