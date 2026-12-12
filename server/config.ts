@@ -29,6 +29,28 @@ export const SITE_ORIGIN = (() => {
   return value;
 })();
 
+/**
+ * TRUST_PROXY=on: every request reaches this server through the host's own web server, which is how
+ * shared hosting runs it (cPanel "Setup Node.js App"). The visitor's address is then always read from
+ * the forwarding headers. Leave it off when the port can be reached directly.
+ */
+export const TRUST_PROXY = process.env.TRUST_PROXY === 'on';
+
+/**
+ * ADMIN_KEY hides the admin panel behind a private link. When set, /admin and its API answer
+ * "not found" until the browser has opened https://your-site/<ADMIN_KEY> once; that visit leaves a
+ * cookie on the device and leads on to the sign-in page. Empty: /admin opens for anyone (who still
+ * has to sign in).
+ */
+export const ADMIN_KEY = (() => {
+  const value = (process.env.ADMIN_KEY ?? '').trim();
+  if (!value) return '';
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(value)) {
+    throw new Error('ADMIN_KEY must be 16 to 64 characters: letters, digits, - or _');
+  }
+  return value;
+})();
+
 export const PORT = Number(process.env.PORT || 4173);
 export const HOST = process.env.HOST || '127.0.0.1';
 

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import sharp, { type Metadata } from 'sharp';
+import type { Metadata } from 'sharp';
 import { LANGS, type Lang, type MediaRef } from '../shared/types.ts';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, MEDIA_DIR } from './config.ts';
 import { all, get, now, run, tx } from './db.ts';
@@ -41,10 +41,28 @@ export function variantName(fileKey: string, width: number): string {
 
 export class UploadError extends Error {}
 
+/**
+ * The image library is loaded on the first upload, not at start: if its binaries do not fit the
+ * server's operating system, the website and the inbox keep working and only uploads report a problem.
+ */
+type ImageLibrary = (typeof import('sharp'))['default'];
+let imageLibrary: Promise<ImageLibrary> | undefined;
+async function loadSharp(): Promise<ImageLibrary> {
+  imageLibrary ??= import('sharp').then((module) => module.default);
+  try {
+    return await imageLibrary;
+  } catch (error) {
+    imageLibrary = undefined;
+    console.error('[media] the image library could not be loaded', error);
+    throw new UploadError('Images cannot be processed on this server yet.');
+  }
+}
+
 /** Validates an upload by content (not by file name) and renders WebP renditions. */
 async function render(buffer: Buffer) {
   if (buffer.length === 0) throw new UploadError('The file is empty.');
   if (buffer.length > MAX_UPLOAD_BYTES) throw new UploadError('The file is larger than 15 MB.');
+  const sharp = await loadSharp();
   let info: Metadata;
   try {
     info = await sharp(buffer, { failOn: 'error' }).metadata();

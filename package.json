@@ -13,7 +13,8 @@
     "admin:create": "node --disable-warning=ExperimentalWarning server/create-admin.ts",
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json",
     "deploy": "node scripts/deploy-pages.mjs",
-    "telegram:setup": "node scripts/setup-telegram.mjs"
+    "telegram:setup": "node scripts/setup-telegram.mjs",
+    "release": "node --disable-warning=ExperimentalWarning scripts/make-release.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",

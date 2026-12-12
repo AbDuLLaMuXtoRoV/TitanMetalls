@@ -9,9 +9,9 @@ import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { compress } from 'hono/compress';
-import { can, isLocalAddress, sessionUser, socketAddress, type AppEnv } from './auth.ts';
+import { behindProxy, can, gateOpen, openGate, sessionUser, type AppEnv } from './auth.ts';
 import { SECURITY_HEADERS } from '../shared/security.ts';
-import { ADMIN_ENABLED, DIST_DIR, HOST, MEDIA_DIR, PORT, SITE_ORIGIN } from './config.ts';
+import { ADMIN_ENABLED, ADMIN_KEY, DIST_DIR, HOST, MEDIA_DIR, PORT, SITE_ORIGIN } from './config.ts';
 import './migrate.ts';
 import { liveRendering, renderPage, renderPreview, renderRobots, renderSitemap } from './render.ts';
 import { adminApi, authApi } from './routes-admin.ts';
@@ -34,18 +34,49 @@ app.use('*', async (c, next) => {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.header(name, value);
 });
 
+/* ------------------------------------------------------------------ one address */
+
+// With SITE_ORIGIN set the website has one address. A visitor who arrives under another name that
+// points at this server (www, a second domain) is sent on to it. Requests made straight to an IP
+// address or to localhost are left alone: those are checks by the host or the operator.
+if (SITE_ORIGIN) {
+  const home = new URL(SITE_ORIGIN).host.toLowerCase();
+  const DIRECT = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]+\])(?::\d+)?$/i;
+  app.use('*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const forwarded = behindProxy(c) ? c.req.header('x-forwarded-host')?.split(',')[0].trim() : undefined;
+    const host = (forwarded || c.req.header('host') || '').toLowerCase();
+    // Certificate checks look for their files under /.well-known/ on every name the host serves.
+    if (!host || host === home || DIRECT.test(host) || !HOST_NAME.test(host) || c.req.path.startsWith('/.well-known/')) return next();
+    const url = new URL(c.req.url);
+    return c.redirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301);
+  });
+}
+
 /* ------------------------------------------------------------------ admin switch */
 
 // The admin panel, its API and uploaded media exist only when it is switched on (TITAN_ADMIN=on in .env, then rebuild).
 // While off, its pages, its API, the CMS endpoints and uploaded media all answer "not found".
 const ADMIN_ONLY = /^\/(admin(\/|$)|media\/|api\/(admin|auth)(\/|$))/;
+/** The same answer an address that does not exist gets. */
+const notThere = (c: Context) => {
+  if (c.req.path.startsWith('/api/')) return c.json({ error: 'Not found.' }, 404);
+  c.header('Cache-Control', 'no-cache');
+  return c.html((readDist('404.html') ?? 'Not found').replaceAll('__ORIGIN__', originOf(c)), 404);
+};
 if (!ADMIN_ENABLED) {
-  app.use('*', async (c, next) => {
-    if (!ADMIN_ONLY.test(c.req.path)) return next();
-    if (c.req.path.startsWith('/api/')) return c.json({ error: 'Not found.' }, 404);
-    c.header('Cache-Control', 'no-cache');
-    return c.html((readDist('404.html') ?? 'Not found').replaceAll('__ORIGIN__', originOf(c)), 404);
+  app.use('*', async (c, next) => (ADMIN_ONLY.test(c.req.path) ? notThere(c) : next()));
+} else if (ADMIN_KEY) {
+  // Private link (ADMIN_KEY in .env): the panel and its API do not show themselves to a browser that
+  // has not opened /<ADMIN_KEY> first. Uploaded photographs stay public, the website shows them.
+  const PANEL = /^\/(admin(\/|$)|api\/(admin|auth)(\/|$))/;
+  app.get(`/${ADMIN_KEY}`, (c) => {
+    openGate(c);
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Robots-Tag', 'noindex, nofollow');
+    return c.redirect('/admin/');
   });
+  app.use('*', async (c, next) => (PANEL.test(c.req.path) && !gateOpen(c) ? notThere(c) : next()));
 }
 
 /* ------------------------------------------------------------------ API */
@@ -144,7 +175,7 @@ const HOST_NAME = /^(?:[a-z0-9.-]{1,253}|\[[0-9a-f:]{2,45}\])(?::\d{1,5})?$/i;
  */
 function originOf(c: Context): string {
   if (SITE_ORIGIN) return SITE_ORIGIN;
-  const proxied = isLocalAddress(socketAddress(c));
+  const proxied = behindProxy(c);
   const forwardedProto = proxied ? c.req.header('x-forwarded-proto')?.split(',')[0].trim() : undefined;
   const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : new URL(c.req.url).protocol.replace(':', '');
   const hosts = [proxied ? c.req.header('x-forwarded-host') : undefined, c.req.header('host')];
@@ -234,6 +265,6 @@ app.get('*', (c) => {
 });
 
 serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (info) => {
-  console.log(`[titan] serving on http://${info.address}:${info.port}  (admin panel: ${ADMIN_ENABLED ? '/admin' : 'off'}${ADMIN_ENABLED ? `, pages ${liveRendering ? 'rendered from published content' : 'as built'}` : ''})`);
+  console.log(`[titan] serving on http://${info.address}:${info.port}  (admin panel: ${ADMIN_ENABLED ? (ADMIN_KEY ? 'behind the private link' : '/admin') : 'off'}${ADMIN_ENABLED ? `, pages ${liveRendering ? 'rendered from published content' : 'as built'}` : ''})`);
   startTelegramListener();
 });

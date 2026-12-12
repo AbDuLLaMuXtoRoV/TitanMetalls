@@ -71,7 +71,8 @@ VPS). Requests go to the inbox and to Telegram.
    ```
 
    `SITE_ORIGIN` is the address visitors use. Canonical links, the sitemap and social previews are
-   written with it.
+   written with it. A visitor who arrives under another name that points at the server (www, a
+   second domain) is forwarded to it.
 3. Set `indexable: true` in `src/data/site.ts` so search engines may index the site.
 4. Build: `npm run build`. Rebuild after every change to the code or to `TITAN_ADMIN`.
 5. Create the first administrator:
@@ -79,6 +80,14 @@ VPS). Requests go to the inbox and to Telegram.
    once.
 6. Start: `npm start`. Keep it running with the host's service manager (systemd, pm2) so it
    comes back after a reboot.
+
+## Hiding the admin panel (private link)
+
+Set `ADMIN_KEY` in `.env` to 16 to 64 letters, digits, `-` or `_`, and restart. From then on `/admin`
+and its API answer "page not found" to every browser that has not first opened
+`https://your-site/<ADMIN_KEY>`. That visit marks the device for 180 days and leads on to the sign-in
+page; signing in is still required. To change the link, change the key and restart: every device
+then needs the new link once.
 
 ## HTTPS and the proxy
 
@@ -92,6 +101,28 @@ If Cloudflare stands in front of that web server as well, have the web server re
 visitor's address from `CF-Connecting-IP` (nginx: `set_real_ip_from` with Cloudflare's ranges and
 `real_ip_header CF-Connecting-IP`). Otherwise all visitors arriving through one Cloudflare address
 share one limit.
+
+## Shared hosting with cPanel ("Setup Node.js App")
+
+Shared hosting runs the server itself, behind its own web server, and gives no command line from
+outside. The site goes up as one archive built on your computer.
+
+1. Build the archive: `npm run release -- --origin https://example.uz --first`. It appears as
+   `release/titanmetals-first-install.zip` and holds the built site, the server, `.env` (with
+   `TRUST_PROXY=on` and a fresh `ADMIN_KEY`) and a copy of `storage/`, so the content and the administrators
+   move with it. The private link to the admin panel is written to `release/admin-link.txt`.
+2. In cPanel's File Manager upload the archive to the home folder (not `public_html`) and extract
+   it. A `titanmetals` folder appears.
+3. In **Setup Node.js App** create an application: Node.js 24, mode Production, application root
+   `titanmetals`, the domain as its URL, startup file `app.cjs`. Then **Run NPM Install** and
+   **Restart**.
+4. Issue the certificate (SSL/TLS Status) and switch on the redirect to HTTPS. The admin login works
+   over HTTPS only.
+
+Later versions: `npm run release -- --origin https://example.uz` without `--first` gives
+`release/titanmetals-update.zip`, which has no `.env` and no `storage/`. Upload, extract over the
+same folder, Restart. Never upload a first-install archive over a running site: it would replace the
+live database.
 
 ## Telegram
 

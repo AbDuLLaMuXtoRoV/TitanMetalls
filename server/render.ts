@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isEmptyOverlay, type SiteOverlay } from '../shared/overlay.ts';
 import { pageHtml, robotsTxt, sitemapXml, type Ssr } from '../shared/page-html.ts';
-import { ADMIN_ENABLED, ROOT } from './config.ts';
+import { ADMIN_ENABLED, ADMIN_KEY, ROOT } from './config.ts';
 import { draftOverlay, publishedOverlay } from './site-docs.ts';
 
 type Lang = 'en' | 'ru' | 'uz';
@@ -105,5 +105,7 @@ export function renderSitemap(): string {
 }
 
 export function renderRobots(): string {
-  return robotsTxt(use(publishedOverlay()), ORIGIN);
+  const text = robotsTxt(use(publishedOverlay()), ORIGIN);
+  // Behind a private link the panel answers "not found" anyway; naming it here would only point at it.
+  return ADMIN_KEY ? text.replace('Disallow: /admin\n', '') : text;
 }

@@ -10,7 +10,7 @@ dist
 .dev.vars
 .wrangler
 dist-ssr
-
+release
 # AI design tooling, not part of the site
 .agents
 skills-lock.json

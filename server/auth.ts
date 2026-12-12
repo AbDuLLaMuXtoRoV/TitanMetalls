@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ROLE_PERMISSIONS, type Permission, type Role } from '../shared/types.ts';
-import { REMEMBER_DAYS, SESSION_HOURS } from './config.ts';
+import { ADMIN_KEY, REMEMBER_DAYS, SESSION_HOURS, SITE_ORIGIN, TRUST_PROXY } from './config.ts';
 import { get, now, run } from './db.ts';
 
 export interface SessionUser {
@@ -69,21 +69,60 @@ export function socketAddress(c: Context): string {
   return incoming?.socket?.remoteAddress ?? 'unknown';
 }
 
+/** The request came through a proxy on this host or network (or the host says it always does, TRUST_PROXY). */
+export function behindProxy(c: Context): boolean {
+  return TRUST_PROXY || isLocalAddress(socketAddress(c));
+}
+
 /**
  * The visitor's address, used as the key for rate limits.
  * Forwarding headers are believed only when the connection itself comes from a local proxy (a tunnel
  * or nginx on this host): a visitor connecting directly could put anything in them and step around
- * the limits. From X-Forwarded-For the last entry counts, the one the nearest proxy added.
+ * the limits. From X-Forwarded-For the last public address counts: each proxy appends the address it
+ * saw, so entries to the right of it are the host's own proxies (a host may chain two) and entries to
+ * the left are whatever the visitor sent.
  */
 export function clientIp(c: Context): string {
   const socket = socketAddress(c);
-  if (!isLocalAddress(socket)) return socket;
-  const forwarded = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || c.req.header('cf-connecting-ip')?.trim();
+  if (!behindProxy(c)) return socket;
+  const chain = (c.req.header('x-forwarded-for') ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
+  const forwarded =
+    chain.findLast((entry) => !isLocalAddress(entry)) ||
+    chain.at(-1) ||
+    c.req.header('cf-connecting-ip')?.trim() ||
+    c.req.header('x-real-ip')?.trim();
   return forwarded || socket;
 }
 
 function isHttps(c: Context): boolean {
-  return c.req.header('x-forwarded-proto') === 'https' || new URL(c.req.url).protocol === 'https:';
+  // With the public address settled as https, cookies are always marked Secure, whatever the proxy reports.
+  return SITE_ORIGIN.startsWith('https://') || c.req.header('x-forwarded-proto') === 'https' || new URL(c.req.url).protocol === 'https:';
+}
+
+/* ------------------------------------------------------------------ private link (ADMIN_KEY) */
+
+const GATE_COOKIE = 'tm_gate';
+const GATE_DAYS = 180;
+/** What the device keeps after opening the private link: derived from the key, never the key itself. */
+const gateToken = ADMIN_KEY ? sha256(`gate:${ADMIN_KEY}`) : '';
+
+/** Marks this browser as one that has opened the private link. */
+export function openGate(c: Context): void {
+  setCookie(c, GATE_COOKIE, gateToken, {
+    httpOnly: true,
+    // Lax, not Strict: a link to the panel opened from a message must still find the cookie.
+    sameSite: 'Lax',
+    secure: isHttps(c),
+    path: '/',
+    maxAge: GATE_DAYS * 86400,
+  });
+}
+
+/** Whether this browser may see that the admin panel exists. Always true when no key is set. */
+export function gateOpen(c: Context): boolean {
+  if (!gateToken) return true;
+  const presented = getCookie(c, GATE_COOKIE) ?? '';
+  return presented.length === gateToken.length && crypto.timingSafeEqual(Buffer.from(presented), Buffer.from(gateToken));
 }
 
 export function startSession(c: Context, userId: number, remember: boolean): void {
