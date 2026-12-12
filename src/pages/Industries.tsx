@@ -2,7 +2,7 @@ import { CtaBand } from '../components/ui/CtaBand';
 import { ArrowRight } from '../components/ui/Icons';
 import { LocalLink } from '../components/ui/LocalLink';
 import { PageHero } from '../components/ui/PageHero';
-import { Photo } from '../components/ui/Photo';
+import { imageUrl, Photo } from '../components/ui/Photo';
 import { Reveal } from '../components/ui/Reveal';
 import { CATEGORIES, USES } from '../data/catalog';
 import { useSeo } from '../hooks/useSeo';
@@ -12,7 +12,7 @@ import { cx, pad } from '../lib/cx';
 export default function Industries() {
   const { t } = useI18n();
   const ind = t.industries;
-  useSeo({ title: ind.seo.title, description: ind.seo.description, image: '/images/industries-hero-1600.webp' });
+  useSeo({ title: ind.seo.title, description: ind.seo.description, image: imageUrl('industries-hero', 1600) });
 
   return (
     <>

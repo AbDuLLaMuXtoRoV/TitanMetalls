@@ -21,7 +21,6 @@
   "include": [
     "server",
     "shared",
-    "seed/content",
     "functions"
   ]
 }

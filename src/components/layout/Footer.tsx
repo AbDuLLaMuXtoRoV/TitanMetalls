@@ -3,6 +3,7 @@ import { SITE } from '../../data/site';
 import { useI18n } from '../../i18n';
 import { ArrowUpRight } from '../ui/Icons';
 import { LocalLink } from '../ui/LocalLink';
+import { PhoneNumbers } from '../ui/PhoneNumbers';
 import { Logo } from '../ui/Logo';
 import { LanguageSwitch } from './Header';
 
@@ -12,6 +13,7 @@ const PAGES = [
   { to: '/products', key: 'products' },
   { to: '/delivery', key: 'delivery' },
   { to: '/industries', key: 'industries' },
+  { to: '/vacancies', key: 'vacancies' },
   { to: '/contacts', key: 'contacts' },
   { to: '/quote', key: 'quote' },
 ] as const;
@@ -60,9 +62,7 @@ export function Footer() {
           <h2 className="footer__heading">{t.footer.contacts}</h2>
           <ul>
             <li>
-              <a href={SITE.phone.href} className="footer__phone">
-                {SITE.phone.display}
-              </a>
+              <PhoneNumbers linkClassName="footer__phone" />
             </li>
             <li>
               {/* The domain is not confirmed, so the address is text, not a mail link. */}

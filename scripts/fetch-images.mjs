@@ -1,7 +1,7 @@
 // Downloads the public website's photography from the Unsplash CDN into public/images
 // and writes the image registry (src/data/images.ts) with each photo's real proportions.
 // Every photo is free to use under the Unsplash License (https://unsplash.com/license).
-// Re-run with `node scripts/fetch-images.mjs`. The admin's seed library (seed/images) is separate.
+// Re-run with `node scripts/fetch-images.mjs`.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

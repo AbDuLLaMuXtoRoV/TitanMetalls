@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect } from 'react';
+import { photoUrl } from '../data/photos';
 import { SITE } from '../data/site';
 import { LANGS, localePath, stripLang, useI18n, type Lang } from '../i18n';
 
@@ -38,7 +39,7 @@ function setMeta(selector: string, attr: 'content' | 'href', value: string) {
 }
 
 /** Keeps the document head in step with client-side navigation; the first response already carries it. */
-export function useSeo({ title, description, raw, noindex = false, image = '/images/hero-pipes-1600.webp' }: SeoInput) {
+export function useSeo({ title, description, raw, noindex = false, image = photoUrl('hero-pipes', 1600) }: SeoInput) {
   const { lang } = useI18n();
   const collector = useContext(HeadCollector);
   const titleText = fullTitle(title, raw);

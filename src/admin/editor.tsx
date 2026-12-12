@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { LANGS, type Lang } from '../../shared/types';
+import { LANGS, type DocMeta, type Lang } from '../../shared/types';
 import { ApiError, errorMessage, get, post, put } from './api';
 import { useAuth } from './auth';
 import { useUnsavedWarning } from './hooks';
+import { msg, useT } from './i18n';
 import { Icon } from './icons';
 import { Button, cx, formatDateTime, LANG_LABELS, Modal, StatusBadge, timeAgo, useFeedback } from './ui';
 
-export interface Meta {
-  status?: string;
-  has_changes: number;
-  updated_at: string;
-  updated_by_name: string | null;
-  published_version_id: number | null;
-}
+export type Meta = DocMeta;
 export interface Version {
   id: number;
   version: number;
@@ -23,11 +18,12 @@ export interface Version {
 }
 
 /**
- * Editing state for one entity: load, local draft, dirty tracking, save / publish /
- * unpublish / archive / restore. `base` is the API path, e.g. "/admin/products" or
- * "/admin/settings" (singletons, pass `singleton`). New items use id "new".
+ * Editing state for one document: load, local draft, dirty tracking, save / publish / restore.
+ * `base` is the API path, e.g. "/admin/products" or "/admin/settings" (one of a kind: pass
+ * `singleton`). New items use id "new". `info` is everything else the server sent with the
+ * document (field definitions, choices).
  */
-export function useEditor<T>({
+export function useEditor<T, I = Record<string, unknown>>({
   base,
   id,
   singleton,
@@ -39,27 +35,30 @@ export function useEditor<T>({
   id?: string;
   singleton?: boolean;
   blank?: () => T;
-  /** Human name for toasts, e.g. "Product". */
+  /** Human name for toasts, in English (translated here), e.g. "Product". */
   label: string;
   /** Where to go after creating (the editor route prefix, e.g. "/products"). */
   listPath?: string;
 }) {
   const isNew = id === 'new';
   const url = singleton ? base : `${base}/${id}`;
+  const { t } = useT();
   const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
   const [snap, setSnap] = useState<T | null>(isNew && blank ? blank() : null);
   const [saved, setSaved] = useState<string>(isNew && blank ? JSON.stringify(blank()) : '');
   const [meta, setMeta] = useState<Meta | null>(null);
+  const [info, setInfo] = useState<I | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<null | 'save' | 'publish' | 'status' | 'restore'>(null);
+  const [busy, setBusy] = useState<null | 'save' | 'publish' | 'restore'>(null);
   const [fieldError, setFieldError] = useState<{ field?: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     if (isNew) return;
     try {
-      const data = await get<{ snap: T; meta: Meta; versions: Version[] }>(url);
+      const data = await get<{ snap: T; meta: Meta; versions: Version[] } & I>(url);
+      setInfo(data);
       setSnap(data.snap);
       setSaved(JSON.stringify(data.snap));
       setMeta(data.meta);
@@ -90,9 +89,9 @@ export function useEditor<T>({
     setFieldError(null);
     try {
       if (isNew) {
-        const { id: newId } = await post<{ id: number }>(base, snap);
+        const { id: newId } = await post<{ id: number | string }>(base, snap);
         setSaved(JSON.stringify(snap));
-        toast('success', `${label} created as a draft.`);
+        toast('success', t('{label} created as a draft.', { label }));
         // The saved flag tells the unsaved-changes guard this redirect is ours.
         navigate(`${listPath}/${newId}`, { replace: true, state: { saved: true } });
         return true;
@@ -100,7 +99,7 @@ export function useEditor<T>({
       const res = await put<{ meta: Meta }>(url, snap);
       setSaved(JSON.stringify(snap));
       setMeta(res.meta);
-      if (!quiet) toast('success', 'Draft saved. The live website is unchanged until you publish.');
+      if (!quiet) toast('success', t('Draft saved. The live website is unchanged until you publish.'));
       return true;
     } catch (error) {
       fail(error);
@@ -117,36 +116,7 @@ export function useEditor<T>({
       const res = await post<{ meta: Meta; versions: Version[] }>(`${url}/publish`);
       setMeta(res.meta);
       setVersions(res.versions);
-      toast('success', 'Published. The website is showing the new version.');
-    } catch (error) {
-      fail(error);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const changeStatus = async (action: 'unpublish' | 'archive') => {
-    const ok = await confirm(
-      action === 'unpublish'
-        ? {
-            title: `Unpublish this ${label.toLowerCase()}?`,
-            message: 'It disappears from the website straight away. Its content is kept as a draft and can be published again.',
-            confirmLabel: 'Unpublish',
-            danger: true,
-          }
-        : {
-            title: `Archive this ${label.toLowerCase()}?`,
-            message: 'Archived items are removed from the website and hidden from everyday lists. You can publish them again later.',
-            confirmLabel: 'Archive',
-            danger: true,
-          },
-    );
-    if (!ok) return;
-    setBusy('status');
-    try {
-      const res = await post<{ meta: Meta }>(`${url}/${action}`);
-      setMeta(res.meta);
-      toast('success', action === 'unpublish' ? 'Unpublished — now a draft.' : 'Archived.');
+      toast('success', t('Published. The website is showing the new version.'));
     } catch (error) {
       fail(error);
     } finally {
@@ -156,11 +126,11 @@ export function useEditor<T>({
 
   const restore = async (version: Version) => {
     const ok = await confirm({
-      title: `Restore version ${version.version}?`,
+      title: t('Restore version {n}?', { n: version.version }),
       message: dirty
-        ? 'Your unsaved edits will be replaced. The restored content becomes the draft; publish it to put it live.'
-        : 'The restored content becomes the draft. Publish it to put it live.',
-      confirmLabel: 'Restore as draft',
+        ? t('Your unsaved edits will be replaced. The restored content becomes the draft; publish it to put it live.')
+        : t('The restored content becomes the draft. Publish it to put it live.'),
+      confirmLabel: t('Restore as draft'),
     });
     if (!ok) return false;
     setBusy('restore');
@@ -169,7 +139,7 @@ export function useEditor<T>({
       setSnap(res.snap);
       setSaved(JSON.stringify(res.snap));
       setMeta(res.meta);
-      toast('success', `Version ${version.version} restored as a draft.`);
+      toast('success', t('Version {n} restored as a draft.', { n: version.version }));
       return true;
     } catch (error) {
       fail(error);
@@ -180,14 +150,14 @@ export function useEditor<T>({
   };
 
   const discard = async () => {
-    const ok = await confirm({ title: 'Discard unsaved edits?', message: 'The form goes back to the last saved draft.', confirmLabel: 'Discard', danger: true });
+    const ok = await confirm({ title: t('Discard unsaved edits?'), message: t('The form goes back to the last saved draft.'), confirmLabel: t('Discard'), danger: true });
     if (ok) setSnap(JSON.parse(saved) as T);
   };
 
-  return { snap, setSnap, meta, versions, dirty, busy, loadError, reload: load, save, publish, changeStatus, restore, discard, isNew, fieldError };
+  return { snap, setSnap, meta, info, versions, dirty, busy, loadError, reload: load, save, publish, restore, discard, isNew, fieldError };
 }
 
-export type EditorState<T> = ReturnType<typeof useEditor<T>>;
+export type EditorState<T, I = Record<string, unknown>> = ReturnType<typeof useEditor<T, I>>;
 
 /* ------------------------------------------------------------------ publish bar */
 
@@ -195,48 +165,48 @@ export type EditorState<T> = ReturnType<typeof useEditor<T>>;
  * The workflow strip at the top of every editor: status, last edit, and the actions the
  * signed-in role may take. Viewers get a read-only notice instead of buttons.
  */
-export function PublishBar<T>({
+export function PublishBar<T, I>({
   editor,
   previewPath,
-  canUnpublish = true,
   missing,
   writePermission = 'content.write',
   publishPermission = 'content.publish',
-  singleton,
 }: {
-  editor: EditorState<T>;
+  editor: EditorState<T, I>;
   /** Website path to preview; omit to hide Preview. */
   previewPath?: string;
-  canUnpublish?: boolean;
   /** Languages with required text missing — publishing is blocked server-side, explained here. */
   missing?: Lang[];
   writePermission?: 'content.write' | 'settings.write';
   publishPermission?: 'content.publish' | 'settings.write';
-  singleton?: boolean;
 }) {
   const { can } = useAuth();
+  const { t } = useT();
   const [preview, setPreview] = useState(false);
   const [history, setHistory] = useState(false);
   const { meta, dirty, busy, isNew } = editor;
   const canWrite = can(writePermission);
   const canPublish = can(publishPermission);
-  const status = singleton ? (meta?.published_version_id ? 'published' : 'draft') : (meta?.status ?? 'draft');
+  const status = meta?.status ?? 'draft';
   const live = status === 'published';
 
   return (
     <div className="a-publishbar">
       <div className="a-publishbar__state">
-        {isNew ? <span className="a-badge a-badge--draft">New — not saved</span> : <StatusBadge status={status} changes={meta?.has_changes} />}
-        {dirty && <span className="a-publishbar__dirty">Unsaved edits</span>}
+        {isNew ? <span className="a-badge a-badge--draft">{t('New — not saved')}</span> : <StatusBadge status={status} changes={meta?.has_changes} />}
+        {dirty && <span className="a-publishbar__dirty">{t('Unsaved edits')}</span>}
         {meta && !isNew && (
           <span className="a-publishbar__meta">
-            Saved {timeAgo(meta.updated_at)}
-            {meta.updated_by_name && ` by ${meta.updated_by_name}`}
+            {meta.updated_at
+              ? meta.updated_by_name
+                ? t('Saved {time} by {name}', { time: timeAgo(meta.updated_at), name: meta.updated_by_name })
+                : t('Saved {time}', { time: timeAgo(meta.updated_at) })
+              : t('Original content — not edited yet')}
           </span>
         )}
         {missing && missing.length > 0 && (
           <span className="a-publishbar__warn">
-            <Icon name="alert" size={15} /> Missing translation: {missing.map((l) => l.toUpperCase()).join(', ')}
+            <Icon name="alert" size={15} /> {t('Missing translation: {langs}', { langs: missing.map((l) => l.toUpperCase()).join(', ') })}
           </span>
         )}
       </div>
@@ -244,37 +214,27 @@ export function PublishBar<T>({
       <div className="a-publishbar__actions">
         {!canWrite ? (
           <span className="a-readonly">
-            <Icon name="lock" size={15} /> Read-only for your role
+            <Icon name="lock" size={15} /> {t('Read-only for your role')}
           </span>
         ) : (
           <>
             {!isNew && editor.versions.length > 0 && (
               <Button size="sm" variant="ghost" icon="history" onClick={() => setHistory(true)}>
-                History
+                {t('History')}
               </Button>
             )}
             {dirty && !isNew && (
               <Button size="sm" variant="ghost" onClick={() => void editor.discard()}>
-                Discard
+                {t('Discard')}
               </Button>
             )}
             {previewPath && !isNew && (
               <Button size="sm" icon="eye" onClick={() => setPreview(true)}>
-                Preview
-              </Button>
-            )}
-            {canPublish && !isNew && !singleton && live && canUnpublish && (
-              <Button size="sm" variant="ghost" loading={busy === 'status'} onClick={() => void editor.changeStatus('unpublish')}>
-                Unpublish
-              </Button>
-            )}
-            {canPublish && !isNew && !singleton && status !== 'archived' && canUnpublish && (
-              <Button size="sm" variant="ghost" icon="archive" loading={busy === 'status'} onClick={() => void editor.changeStatus('archive')}>
-                Archive
+                {t('Preview')}
               </Button>
             )}
             <Button size="sm" loading={busy === 'save'} disabled={!dirty && !isNew} onClick={() => void editor.save()}>
-              {isNew ? 'Create draft' : 'Save draft'}
+              {isNew ? t('Create draft') : t('Save draft')}
             </Button>
             {canPublish && !isNew && (
               <Button
@@ -284,7 +244,7 @@ export function PublishBar<T>({
                 disabled={!dirty && live && !meta?.has_changes}
                 onClick={() => void editor.publish()}
               >
-                {live && !dirty && !meta?.has_changes ? 'Published' : live ? 'Publish changes' : 'Publish'}
+                {live && !dirty && !meta?.has_changes ? t('Published') : live ? t('Publish changes') : t('Publish')}
               </Button>
             )}
           </>
@@ -300,20 +260,21 @@ export function PublishBar<T>({
 /* ------------------------------------------------------------------ preview */
 
 const DEVICES = [
-  { key: 'desktop', label: 'Desktop', width: 1440, icon: 'desktop' },
-  { key: 'tablet', label: 'Tablet', width: 820, icon: 'tablet' },
-  { key: 'mobile', label: 'Mobile', width: 390, icon: 'phone' },
+  { key: 'desktop', label: msg('Desktop'), width: 1440, icon: 'desktop' },
+  { key: 'tablet', label: msg('Tablet'), width: 820, icon: 'tablet' },
+  { key: 'mobile', label: msg('Mobile'), width: 390, icon: 'phone' },
 ] as const;
 
 /**
  * Shows the saved draft inside the real website (same components, same CSS) at desktop,
  * tablet or mobile width. Unsaved edits are saved as a draft first so the preview matches the form.
  */
-export function PreviewModal<T>({ open, path, onClose, editor }: { open: boolean; path: string; onClose: () => void; editor?: EditorState<T> }) {
+export function PreviewModal<T, I>({ open, path, onClose, editor }: { open: boolean; path: string; onClose: () => void; editor?: EditorState<T, I> }) {
+  const { t } = useT();
   const [device, setDevice] = useState<(typeof DEVICES)[number]['key']>('desktop');
   const [lang, setLang] = useState<Lang>('en');
   const [ready, setReady] = useState(false);
-  const frame = useRef<HTMLIFrameElement>(null);
+  const [round, setRound] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const width = DEVICES.find((d) => d.key === device)!.width;
@@ -341,44 +302,49 @@ export function PreviewModal<T>({ open, path, onClose, editor }: { open: boolean
     return () => ro.disconnect();
   }, [open, width, ready]);
 
-  const src = useMemo(() => `${path}${path.includes('?') ? '&' : '?'}preview=1&lang=${lang}`, [path, lang]);
+  // Russian and Uzbek pages live under /ru and /uz; English has no prefix.
+  const src = useMemo(() => {
+    const [pathname, query] = path.split('?');
+    const localized = lang === 'en' ? pathname : pathname === '/' ? `/${lang}` : `/${lang}${pathname}`;
+    return `${localized}?${query ? `${query}&` : ''}preview=1`;
+  }, [path, lang]);
 
   return (
-    <Modal open={open} title="Preview — saved draft" onClose={onClose} size="full">
+    <Modal open={open} title={t('Preview — saved draft')} onClose={onClose} size="full">
       <div className="a-preview">
         <div className="a-preview__bar">
-          <div className="a-seg" role="group" aria-label="Device">
+          <div className="a-seg" role="group" aria-label={t('Device')}>
             {DEVICES.map((d) => (
               <button key={d.key} type="button" aria-pressed={device === d.key} onClick={() => setDevice(d.key)}>
-                <Icon name={d.icon} size={16} /> {d.label}
+                <Icon name={d.icon} size={16} /> {t(d.label)}
               </button>
             ))}
           </div>
-          <div className="a-seg" role="group" aria-label="Language">
+          <div className="a-seg" role="group" aria-label={t('Language')}>
             {LANGS.map((l) => (
               <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} title={LANG_LABELS[l]}>
                 {l.toUpperCase()}
               </button>
             ))}
           </div>
-          <Button size="sm" variant="ghost" icon="refresh" onClick={() => frame.current?.contentWindow?.postMessage('titan:refresh-preview', window.location.origin)}>
-            Refresh
+          <Button size="sm" variant="ghost" icon="refresh" onClick={() => setRound((n) => n + 1)}>
+            {t('Refresh')}
           </Button>
           <a className="a-btn a-btn--ghost a-btn--sm" href={src} target="_blank" rel="noopener noreferrer">
             <Icon name="external" size={16} />
-            <span>Open in new tab</span>
+            <span>{t('Open in new tab')}</span>
           </a>
         </div>
         <div className="a-preview__stage" ref={stage}>
           {!ready ? (
             <div className="a-preview__wait">
-              <span className="a-spinner" /> Saving draft…
+              <span className="a-spinner" /> {t('Saving draft…')}
             </div>
           ) : (
             <div className={cx('a-preview__device', `is-${device}`)} style={{ width: width * scale, height: `calc(100% - 8px)` }}>
               <iframe
-                ref={frame}
-                title={`Preview at ${width}px`}
+                key={round}
+                title={t('Preview at {width}px', { width })}
                 src={src}
                 style={{ width, height: `${100 / scale}%`, transform: `scale(${scale})` }}
               />
@@ -392,17 +358,18 @@ export function PreviewModal<T>({ open, path, onClose, editor }: { open: boolean
 
 /* ------------------------------------------------------------------ history */
 
-function HistoryModal<T>({ open, onClose, editor }: { open: boolean; onClose: () => void; editor: EditorState<T> }) {
+function HistoryModal<T, I>({ open, onClose, editor }: { open: boolean; onClose: () => void; editor: EditorState<T, I> }) {
+  const { t } = useT();
   const live = editor.meta?.published_version_id;
   return (
-    <Modal open={open} title="Published versions" onClose={onClose}>
-      <p className="a-muted">Every publish is kept. Restoring a version loads it as a draft; nothing changes on the website until you publish.</p>
+    <Modal open={open} title={t('Published versions')} onClose={onClose}>
+      <p className="a-muted">{t('Every publish is kept. Restoring a version loads it as a draft; nothing changes on the website until you publish.')}</p>
       <ol className="a-versions">
         {editor.versions.map((v) => (
           <li key={v.id}>
             <div>
-              <strong>Version {v.version}</strong>
-              {v.id === live && <span className="a-badge a-badge--published">Live</span>}
+              <strong>{t('Version {n}', { n: v.version })}</strong>
+              {v.id === live && <span className="a-badge a-badge--published">{t('Live')}</span>}
               <span className="a-muted">
                 {formatDateTime(v.created_at)}
                 {v.author && ` · ${v.author}`}
@@ -413,7 +380,7 @@ function HistoryModal<T>({ open, onClose, editor }: { open: boolean; onClose: ()
               loading={editor.busy === 'restore'}
               onClick={() => void editor.restore(v).then((ok) => ok && onClose())}
             >
-              Restore
+              {t('Restore')}
             </Button>
           </li>
         ))}
@@ -431,9 +398,4 @@ export function EditorLayout({ main, side }: { main: ReactNode; side?: ReactNode
       {side && <aside className="a-editor__side">{side}</aside>}
     </div>
   );
-}
-
-/** Which languages are missing any of the required translated fields. */
-export function missingLangs<T>(tr: Record<Lang, T>, required: (keyof T)[]): Lang[] {
-  return LANGS.filter((lang) => required.some((key) => !String(tr[lang][key] ?? '').trim()));
 }

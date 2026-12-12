@@ -620,3 +620,56 @@
   color: var(--muted);
 }
 .notfound__list a:hover { color: var(--fg); }
+
+/* ---- Vacancies ---- */
+
+.jobs__grid { row-gap: 3rem; align-items: start; }
+.jobs__call {
+  grid-column: 1 / span 6;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--line);
+}
+.jobs__phone {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  transition: color 0.3s var(--ease);
+}
+.jobs__phone:hover { color: var(--orange); }
+.jobs__text {
+  max-width: 44ch;
+  margin-bottom: 2rem;
+  font-size: 1.0625rem;
+  color: var(--muted);
+}
+.jobs__aside {
+  grid-column: 8 / -1;
+  padding-top: 1.6rem;
+  border-top: 2px solid var(--fg);
+}
+.jobs__list {
+  margin: 1.25rem 0 2.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.jobs__list li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 1.0625rem;
+}
+.jobs__orders {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.jobs__orders p { max-width: 40ch; font-size: 0.9375rem; color: var(--muted); }
+
+@media (max-width: 960px) {
+  .jobs__call,
+  .jobs__aside { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .jobs__phone { font-size: 2rem; }
+}

@@ -4,9 +4,10 @@ import { INQUIRY_STATUSES, type InquiryStatus } from '../../../shared/types';
 import { del, errorMessage, get, patch, post } from '../api';
 import { useAuth } from '../auth';
 import { useLoad } from '../hooks';
+import { msg, useT } from '../i18n';
 import { Icon } from '../icons';
 import { useLive, useLiveEvent } from '../live';
-import { Button, cx, Empty, formatDateTime, LANG_LABELS, LoadError, PageHeader, Panel, Skeleton, TextArea, timeAgo, useFeedback } from '../ui';
+import { Button, cx, Empty, formatDateTime, LoadError, PageHeader, Panel, Skeleton, TextArea, timeAgo, useFeedback } from '../ui';
 
 interface InquiryRow {
   id: number;
@@ -34,20 +35,37 @@ interface Note {
 }
 
 const STATUS_LABELS: Record<InquiryStatus, string> = {
-  new: 'New',
-  in_progress: 'In progress',
-  contacted: 'Contacted',
-  completed: 'Completed',
-  archived: 'Archived',
+  new: msg('New'),
+  in_progress: msg('In progress'),
+  contacted: msg('Contacted'),
+  completed: msg('Completed'),
+  archived: msg('Archived'),
+};
+
+/** Toast shown after the status changes, one whole sentence per status. */
+const STATUS_TOASTS: Record<InquiryStatus, string> = {
+  new: msg('Marked as new.'),
+  in_progress: msg('Marked as in progress.'),
+  contacted: msg('Marked as contacted.'),
+  completed: msg('Marked as completed.'),
+  archived: msg('Marked as archived.'),
+};
+
+/** Language of the website the request was sent from; same names as LANG_LABELS in ui.tsx. */
+const SITE_LANG_LABELS: Record<string, string> = {
+  en: msg('English'),
+  ru: msg('Русский'),
+  uz: msg('Oʻzbekcha'),
 };
 
 const FILTERS: [string, string][] = [
-  ['', 'All'],
-  ['open', 'Open'],
+  ['', msg('All')],
+  ['open', msg('Open')],
   ...INQUIRY_STATUSES.map((s) => [s, STATUS_LABELS[s]] as [string, string]),
 ];
 
 export default function Inquiries() {
+  const { t } = useT();
   const { id } = useParams();
   const selected = id ? Number(id) : null;
   const { setUnread } = useLive();
@@ -58,8 +76,8 @@ export default function Inquiries() {
 
   // Debounce the search box so each keystroke does not hit the server.
   useEffect(() => {
-    const t = window.setTimeout(() => setQuery(q.trim()), 250);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setQuery(q.trim()), 250);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   const params = new URLSearchParams();
@@ -79,28 +97,28 @@ export default function Inquiries() {
 
   return (
     <div className="a-page a-page--wide">
-      <PageHeader title="Inquiries" description="Requests sent from the website contact form. New ones appear here instantly." />
+      <PageHeader title={t('Inquiries')} description={t('Requests sent from the website’s request form. New ones appear here instantly.')} />
 
       <div className={cx('a-inbox', !!selected && 'has-selection')}>
         <div>
           <div className="a-toolbar">
-            <input className="a-input" type="search" placeholder="Search name, company, phone, message" aria-label="Search inquiries" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className="a-input a-select" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <input className="a-input" type="search" placeholder={t('Search name, company, phone, message')} aria-label={t('Search inquiries')} value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className="a-input a-select" aria-label={t('Filter by status')} value={status} onChange={(e) => setStatus(e.target.value)}>
               {FILTERS.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
-            <select className="a-input a-select" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'newest' | 'oldest')}>
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
+            <select className="a-input a-select" aria-label={t('Sort')} value={sort} onChange={(e) => setSort(e.target.value as 'newest' | 'oldest')}>
+              <option value="newest">{t('Newest first')}</option>
+              <option value="oldest">{t('Oldest first')}</option>
             </select>
           </div>
           <div className="a-inbox__list">
             {list.error && !list.data ? (
               <div className="a-panel__body">
-                <LoadError message={list.error} onRetry={list.reload} />
+                <LoadError message={t(list.error)} onRetry={list.reload} />
               </div>
             ) : !list.data ? (
               <div className="a-panel__body">
@@ -109,8 +127,8 @@ export default function Inquiries() {
             ) : items.length === 0 ? (
               <Empty
                 icon="inquiries"
-                title={query || status ? 'No inquiries match' : 'No inquiries yet'}
-                text={query || status ? 'Try another filter or search.' : 'When a visitor sends the contact form, the request appears here.'}
+                title={query || status ? t('No inquiries match') : t('No inquiries yet')}
+                text={query || status ? t('Try another filter or search.') : t('When a visitor sends the request form, the request appears here.')}
               />
             ) : (
               items.map((item) => (
@@ -130,7 +148,7 @@ export default function Inquiries() {
                     <span className="a-inbox__sub">
                       {item.company} · {item.product_label}
                     </span>
-                    <span className={`a-badge a-badge--${item.status}`}>{STATUS_LABELS[item.status]}</span>
+                    <span className={`a-badge a-badge--${item.status}`}>{t(STATUS_LABELS[item.status])}</span>
                   </span>
                 </Link>
               ))
@@ -143,7 +161,7 @@ export default function Inquiries() {
             <InquiryDetail key={selected} id={selected} onChanged={list.reload} />
           ) : (
             <div className="a-panel">
-              <Empty icon="inquiries" title="Select an inquiry" text="Choose a request on the left to read it, change its status and add internal notes." />
+              <Empty icon="inquiries" title={t('Select an inquiry')} text={t('Choose a request on the left to read it, change its status and add internal notes.')} />
             </div>
           )}
         </div>
@@ -153,6 +171,7 @@ export default function Inquiries() {
 }
 
 function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void }) {
+  const { t } = useT();
   const { can } = useAuth();
   const { toast, confirm } = useFeedback();
   const { setUnread } = useLive();
@@ -190,11 +209,11 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
   if (gone) {
     return (
       <div className="a-panel">
-        <Empty icon="trash" title="This inquiry was deleted" text="Another administrator removed it." action={<Link to="/inquiries" className="a-btn a-btn--secondary a-btn--md"><span>Back to inquiries</span></Link>} />
+        <Empty icon="trash" title={t('This inquiry was deleted')} text={t('Another administrator removed it.')} action={<Link to="/inquiries" className="a-btn a-btn--secondary a-btn--md"><span>{t('Back to inquiries')}</span></Link>} />
       </div>
     );
   }
-  if (error && !data) return <LoadError message={error} onRetry={() => void load()} />;
+  if (error && !data) return <LoadError message={t(error)} onRetry={() => void load()} />;
   if (!data) {
     return (
       <div className="a-panel">
@@ -212,10 +231,10 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
       const res = await patch<{ unread: number }>(`/admin/inquiries/${id}`, { status: next });
       setUnread(res.unread);
       setData((d) => d && { ...d, inquiry: { ...d.inquiry, status: next } });
-      toast('success', `Marked as ${STATUS_LABELS[next].toLowerCase()}.`);
+      toast('success', t(STATUS_TOASTS[next]));
       onChanged();
     } catch (e) {
-      toast('error', errorMessage(e));
+      toast('error', t(errorMessage(e)));
     } finally {
       setBusy(null);
     }
@@ -226,11 +245,11 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
     try {
       const res = await patch<{ unread: number }>(`/admin/inquiries/${id}`, { read: false });
       setUnread(res.unread);
-      toast('success', 'Marked as unread.');
+      toast('success', t('Marked as unread.'));
       onChanged();
       navigate('/inquiries');
     } catch (e) {
-      toast('error', errorMessage(e));
+      toast('error', t(errorMessage(e)));
     } finally {
       setBusy(null);
     }
@@ -246,7 +265,7 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
       setNote('');
       onChanged();
     } catch (err) {
-      toast('error', errorMessage(err));
+      toast('error', t(errorMessage(err)));
     } finally {
       setBusy(null);
     }
@@ -254,9 +273,9 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete the inquiry from ${inquiry.full_name}?`,
-      message: 'The request and its internal notes are deleted permanently. To keep it out of the way instead, set its status to Archived.',
-      confirmLabel: 'Delete inquiry',
+      title: t('Delete the inquiry from {name}?', { name: inquiry.full_name }),
+      message: t('The request and its internal notes are deleted permanently. To keep it out of the way instead, set its status to Archived.'),
+      confirmLabel: t('Delete inquiry'),
       danger: true,
     });
     if (!ok) return;
@@ -264,11 +283,11 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
     try {
       const res = await del<{ unread: number }>(`/admin/inquiries/${id}`);
       setUnread(res.unread);
-      toast('success', 'Inquiry deleted.');
+      toast('success', t('Inquiry deleted.'));
       onChanged();
       navigate('/inquiries');
     } catch (e) {
-      toast('error', errorMessage(e));
+      toast('error', t(errorMessage(e)));
       setBusy(null);
     }
   };
@@ -279,11 +298,11 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
     <div className="a-stack">
       <Panel
         title={inquiry.full_name}
-        description={`${inquiry.company} · received ${formatDateTime(inquiry.created_at)}`}
+        description={inquiry.company ? t('{company} · received {time}', { company: inquiry.company, time: formatDateTime(inquiry.created_at) }) : t('Received {time}', { time: formatDateTime(inquiry.created_at) })}
         actions={
           <Link to="/inquiries" className="a-btn a-btn--ghost a-btn--sm">
             <Icon name="back" size={16} />
-            <span>All</span>
+            <span>{t('All')}</span>
           </Link>
         }
       >
@@ -291,7 +310,7 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
           <div className="a-row">
             {writable ? (
               <label className="a-row" style={{ gap: '0.5rem' }}>
-                <span className="a-field__label">Status</span>
+                <span className="a-field__label">{t('Status')}</span>
                 <select
                   className="a-input a-select"
                   style={{ width: 'auto', minHeight: 34 }}
@@ -301,73 +320,73 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
                 >
                   {INQUIRY_STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {STATUS_LABELS[s]}
+                      {t(STATUS_LABELS[s])}
                     </option>
                   ))}
                 </select>
               </label>
             ) : (
-              <span className={`a-badge a-badge--${inquiry.status}`}>{STATUS_LABELS[inquiry.status]}</span>
+              <span className={`a-badge a-badge--${inquiry.status}`}>{t(STATUS_LABELS[inquiry.status])}</span>
             )}
             {writable && (
               <span className="a-row" style={{ marginLeft: 'auto' }}>
                 <Button size="sm" variant="ghost" loading={busy === 'unread'} onClick={() => void markUnread()}>
-                  Mark as unread
+                  {t('Mark as unread')}
                 </Button>
                 <Button size="sm" variant="ghost" icon="trash" loading={busy === 'delete'} onClick={() => void remove()}>
-                  Delete
+                  {t('Delete')}
                 </Button>
               </span>
             )}
           </div>
 
           <dl>
-            <dt>Phone</dt>
+            <dt>{t('Phone')}</dt>
             <dd>
               <a className="a-link" href={telHref}>
                 {inquiry.phone}
               </a>
             </dd>
-            <dt>Email</dt>
+            <dt>{t('Email')}</dt>
             <dd>
               {inquiry.email ? (
                 <a className="a-link" href={`mailto:${inquiry.email}`}>
                   {inquiry.email}
                 </a>
               ) : (
-                <span className="a-muted">Not given</span>
+                <span className="a-muted">{t('Not given')}</span>
               )}
             </dd>
-            <dt>Company</dt>
+            <dt>{t('Company')}</dt>
             <dd>{inquiry.company}</dd>
-            <dt>Product</dt>
+            <dt>{t('Product')}</dt>
             <dd>{inquiry.product_label}</dd>
-            <dt>Site language</dt>
-            <dd>{LANG_LABELS[inquiry.lang as keyof typeof LANG_LABELS] ?? inquiry.lang}</dd>
-            <dt>Read</dt>
-            <dd>{inquiry.read_at ? formatDateTime(inquiry.read_at) : 'Not yet'}</dd>
+            <dt>{t('Site language')}</dt>
+            <dd>{SITE_LANG_LABELS[inquiry.lang] ? t(SITE_LANG_LABELS[inquiry.lang]) : inquiry.lang}</dd>
+            <dt>{t('Read')}</dt>
+            <dd>{inquiry.read_at ? formatDateTime(inquiry.read_at) : t('Not yet')}</dd>
           </dl>
 
           <div>
             <p className="a-field__label" style={{ marginBottom: '0.4rem' }}>
-              Message
+              {t('Message')}
             </p>
             <p className="a-inquiry__message">{inquiry.message}</p>
           </div>
         </div>
       </Panel>
 
-      <Panel title="Internal notes" description="Visible only to the team in this admin panel.">
+      <Panel title={t('Internal notes')} description={t('Visible only to the team in this admin panel.')}>
         <div className="a-stack">
           {notes.length === 0 ? (
-            <p className="a-muted">No notes yet.</p>
+            <p className="a-muted">{t('No notes yet.')}</p>
           ) : (
             <ul className="a-notes">
               {notes.map((n) => (
                 <li key={n.id} className="a-note">
                   <p>{n.body}</p>
                   <small>
-                    {n.author ?? 'Former user'} · {formatDateTime(n.created_at)}
+                    {n.author ?? t('Former user')} · {formatDateTime(n.created_at)}
                   </small>
                 </li>
               ))}
@@ -375,10 +394,10 @@ function InquiryDetail({ id, onChanged }: { id: number; onChanged: () => void })
           )}
           {writable && (
             <form className="a-stack" onSubmit={addNote}>
-              <TextArea label="Add a note" rows={3} maxLength={4000} value={note} placeholder="e.g. Called back, sending a quote for 12 t of 108 × 4 on Monday." onChange={(e) => setNote(e.target.value)} />
+              <TextArea label={t('Add a note')} rows={3} maxLength={4000} value={note} placeholder={t('e.g. Called back, sending a quote for 12 t of 108 × 4 on Monday.')} onChange={(e) => setNote(e.target.value)} />
               <div>
                 <Button type="submit" icon="note" loading={busy === 'note'} disabled={!note.trim()}>
-                  Add note
+                  {t('Add note')}
                 </Button>
               </div>
             </form>

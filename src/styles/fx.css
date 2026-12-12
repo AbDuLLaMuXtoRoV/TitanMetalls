@@ -396,6 +396,10 @@ html.lenis body { height: auto; }
 @media (max-width: 960px) {
   .stats__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 3rem; }
 }
+@media (max-width: 520px) {
+  /* Keeps the widest figure (16–530) inside half the width of a phone screen. */
+  .stats__value { font-size: min(3.25rem, 10.5vw); }
+}
 
 /* ---- Size chart ---- */
 
@@ -435,6 +439,8 @@ html.lenis body { height: auto; }
   cursor: crosshair;
   touch-action: pan-y;
 }
+/* A tap or click focuses the chart (it is keyboard-operable); only keyboard focus is outlined. */
+.schart__svg:focus { outline: none; }
 .schart__svg:focus-visible { outline: 1px solid var(--orange); outline-offset: 8px; }
 .schart__svg text {
   font-family: var(--font-mono);
@@ -453,6 +459,7 @@ html.lenis body { height: auto; }
 .is-drawn .schart__grid line { stroke-dashoffset: 0; }
 .is-drawn .schart__grid .schart__vline,
 .is-drawn .schart__grid text { opacity: 1; }
+.schart__grid text.is-covered, .is-drawn .schart__grid text.is-covered { opacity: 0; transition-duration: 0.2s; transition-delay: 0s; }
 
 .schart__zones line { stroke: rgba(214, 106, 53, 0.4); stroke-dasharray: 4 5; }
 .schart__zones text { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; fill: #a6aaac; }
@@ -578,18 +585,11 @@ html.lenis body { height: auto; }
   .schart__section { grid-row: span 1; }
 }
 .schart__scroll { position: relative; }
+/* Phones get the compact drawing (SizeChart.tsx), which fits the screen at close to 1:1. */
+.schart__svg--compact text { font-size: 10.5px; }
+.schart__svg--compact .schart__axis { font-size: 10px !important; letter-spacing: 0.02em; }
+.schart__svg--compact .schart__zones text { font-size: 9.5px; letter-spacing: 0.04em; }
 @media (max-width: 720px) {
-  /* The chart keeps a readable scale and scrolls sideways inside its frame. */
-  .schart__scroll {
-    margin-inline: calc(var(--gutter) * -1);
-    padding-inline: var(--gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .schart__scroll::-webkit-scrollbar { display: none; }
-  .schart__svg { min-width: 760px; }
-  .schart__svg text { font-size: 15px; }
   .schart__legend { padding-left: 0; }
 }
 
@@ -798,3 +798,36 @@ html.lenis body { height: auto; }
 }
 .page-hero--plain .page-hero__inner { position: relative; z-index: 1; }
 @keyframes grid-drift { to { background-position: 55px 55px; } }
+
+/* --------------------------------------------------------------------------
+   Without JavaScript
+   public/intro.js puts class "js" on <html> before the first paint. When it is absent — scripts
+   are off or blocked, or the page script never started — nothing may wait for an entrance
+   animation, so every hidden starting state is switched off.
+   -------------------------------------------------------------------------- */
+html:not(.js) .reveal--up,
+html:not(.js) .reveal--fade,
+html:not(.js) .process__step,
+html:not(.js) .years__track span,
+html:not(.js) .schart__grid text:not(.is-covered),
+html:not(.js) .schart__grid .schart__vline,
+html:not(.js) .schart__zones { opacity: 1 !important; transform: none !important; }
+html:not(.js) .reveal--mask > * { clip-path: none !important; }
+html:not(.js) .reveal--mask img,
+html:not(.js) .reveal--draw,
+html:not(.js) .process::before,
+html:not(.js) .years__track span::before,
+html:not(.js) .dscale__track i,
+html:not(.js) .schart__dot { transform: none !important; }
+html:not(.js) .schart__grid line,
+html:not(.js) .uzmap__routes path { stroke-dashoffset: 0 !important; }
+
+/* ---- Endless decoration rests while it is off screen (Fx.tsx sets the class) ---- */
+.is-offscreen,
+.is-offscreen::before,
+.is-offscreen::after,
+.is-offscreen *,
+.is-offscreen *::before,
+.is-offscreen *::after {
+  animation-play-state: paused !important;
+}

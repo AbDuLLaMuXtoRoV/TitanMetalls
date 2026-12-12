@@ -1,19 +1,24 @@
 import { useState } from 'react';
-import { LANGS, type Lang, type SettingsSnap } from '../../../shared/types';
+import { type Lang, type SettingsSnap, type SettingsValues, type TextSectionDef } from '../../../shared/types';
 import { useAuth } from '../auth';
 import { PublishBar, useEditor } from '../editor';
 import { produce } from '../hooks';
+import { useT } from '../i18n';
 import { Icon } from '../icons';
-import { ImageField } from '../media';
-import { LANG_LABELS, LangTabs, LoadError, PageHeader, Panel, SelectField, Skeleton, TextArea, TextField, Toggle } from '../ui';
+import { incompleteLangs, TextInput } from '../texts';
+import { LangTabs, LoadError, PageHeader, Panel, Skeleton, TextField, Toggle } from '../ui';
+
+type TextKey = Exclude<keyof SettingsValues, 'indexing'>;
+const VALUE_FIELDS: TextKey[] = ['phone', 'jobsPhone', 'email', 'telegram', 'telegramChannel', 'taxId', 'priceListDate', 'yearsOnMarket', 'mapsUrl', 'mapsLat', 'mapsLon'];
 
 /**
- * General settings: company details, contacts, social links, languages and indexing.
- * Values are saved as a draft and go live when published, like any other content.
+ * Company settings: the facts used across the whole website — contacts, tax number, the map and
+ * the company's name and address in three languages. Saved as a draft and published like content.
  */
 export default function Settings() {
   const { can } = useAuth();
-  const editor = useEditor<SettingsSnap>({ base: '/admin/settings', singleton: true, label: 'Settings' });
+  const { t } = useT();
+  const editor = useEditor<SettingsSnap, { sections: TextSectionDef[] }>({ base: '/admin/settings', singleton: true, label: t('Settings') });
   const [lang, setLang] = useState<Lang>('en');
   const { snap, setSnap, loadError, fieldError } = editor;
   const readOnly = !can('settings.write');
@@ -25,7 +30,7 @@ export default function Settings() {
       </div>
     );
   }
-  if (!snap) {
+  if (!snap || !editor.info) {
     return (
       <div className="a-page">
         <Skeleton rows={10} />
@@ -33,151 +38,82 @@ export default function Settings() {
     );
   }
 
+  const sections = editor.info.sections;
   const v = snap.values;
-  const t = snap.tr[lang];
-  const setValue = (key: string, value: string) => setSnap(produce(snap, (d) => void (d.values[key] = value)));
-  const setTr = (key: string, value: string) => setSnap(produce(snap, (d) => void (d.tr[lang][key] = value)));
-  const err = (field: string) => (fieldError?.field === field ? fieldError.message : undefined);
-  const enabled = (v.languages || '').split(',').filter(Boolean) as Lang[];
-  const toggleLang = (l: Lang, on: boolean) => {
-    const next = LANGS.filter((x) => (x === l ? on : enabled.includes(x)));
-    setValue('languages', next.join(','));
-  };
-  const field = (key: string, label: string, extra: Partial<Parameters<typeof TextField>[0]> = {}) => (
-    <TextField label={label} value={v[key] ?? ''} disabled={readOnly} error={err(key)} onChange={(e) => setValue(key, e.target.value)} {...extra} />
+  const setValue = (key: TextKey, value: string) => setSnap(produce(snap, (d) => void (d.values[key] = value)));
+  const setText = (path: string, l: Lang, value: string) =>
+    setSnap(
+      produce(snap, (d) => {
+        d.strings[path] = { ...(d.strings[path] ?? { en: '', ru: '', uz: '' }), [l]: value };
+      }),
+    );
+  const err = (field: string) => (fieldError?.field === field ? t(fieldError.message) : undefined);
+  const field = (key: TextKey, label: string, extra: Partial<Parameters<typeof TextField>[0]> = {}) => (
+    <TextField label={label} value={v[key]} disabled={readOnly} error={err(key)} onChange={(e) => setValue(key, e.target.value)} {...extra} />
   );
+  const textFields = sections.flatMap((s) => s.fields);
+  const placed = fieldError?.field && ((VALUE_FIELDS as string[]).includes(fieldError.field) || textFields.some((f) => f.path === fieldError.field));
+  // A text error in another language would otherwise be invisible.
+  const errorField = textFields.find((f) => f.path === fieldError?.field);
 
   return (
     <div className="a-page">
-      <PageHeader
-        title="General settings"
-        description="Company details, contacts and languages used across the whole website. Empty contact fields are simply not shown to visitors."
-      />
-      <PublishBar editor={editor} singleton writePermission="settings.write" publishPermission="settings.write" previewPath="/contacts" />
+      <PageHeader title={t('Company settings')} description={t('The company’s contacts and details, used in the header, the footer, the contact page and the request form.')} />
+      <PublishBar editor={editor} writePermission="settings.write" publishPermission="settings.write" previewPath="/contacts" missing={incompleteLangs(sections, snap.strings)} />
       {readOnly && (
         <p className="a-notice" style={{ marginBottom: '1rem' }}>
-          <Icon name="lock" size={15} /> Only a Super Admin can change general settings.
+          <Icon name="lock" size={15} /> {t('Only a Super Admin can change company settings.')}
+        </p>
+      )}
+      {fieldError && (!placed || errorField) && (
+        <p className="a-notice a-notice--warn" style={{ marginBottom: '1rem' }} role="alert">
+          <Icon name="alert" size={16} /> {t(fieldError.message)}
         </p>
       )}
 
       <div className="a-stack">
-        <Panel title="Company">
+        <Panel title={t('Contact')}>
           <div className="a-grid a-grid--2">
-            {field('companyName', 'Company name', { maxLength: 160, hint: 'Used in page titles, the footer and the logo when no logo image is set.' })}
-            {field('taxId', 'Tax ID (INN / STIR)', { maxLength: 40 })}
-            {field('yearsOnMarket', 'Years on the market', { inputMode: 'numeric', maxLength: 3, hint: 'Shown in the homepage hero. Leave empty to hide it.' })}
-            {field('priceListDate', 'Price list valid from', { type: 'date', hint: 'Shown under the pipe size table.' })}
-            <ImageField
-              label="Logo"
-              hint="Optional. Without it the drawn TM mark and the company name are used."
-              value={v.logoId ? Number(v.logoId) : null}
-              disabled={readOnly}
-              onChange={(id) => setValue('logoId', id ? String(id) : '')}
-            />
-            <ImageField
-              label="Favicon"
-              hint="Optional square image for browser tabs."
-              value={v.faviconId ? Number(v.faviconId) : null}
-              disabled={readOnly}
-              onChange={(id) => setValue('faviconId', id ? String(id) : '')}
-            />
+            {field('phone', t('Phone'), { type: 'tel', placeholder: '+998 77 188 70 79', maxLength: 30, hint: t('With the country code. Shown everywhere on the website, labelled “Sales”; every “Call” button dials it.') })}
+            {field('jobsPhone', t('Phone for job enquiries'), { type: 'tel', placeholder: '+998 93 040 01 00', maxLength: 30, hint: t('Shown next to the main phone everywhere on the website, labelled “Vacancies”, and on the Vacancies page.') })}
+            {field('email', t('Email'), { maxLength: 160, hint: t('Shown on the contact page and in the footer exactly as written here.') })}
+            {field('telegram', t('Telegram (sales)'), { placeholder: '@username', maxLength: 100, hint: t('The account customers write to.') })}
+            {field('telegramChannel', t('Telegram channel'), { placeholder: '@channel', maxLength: 100 })}
           </div>
         </Panel>
 
-        <Panel title="Contact">
-          <div className="a-grid a-grid--2">
-            {field('phone', 'Phone', { type: 'tel', placeholder: '+998 77 1887079', maxLength: 20 })}
-            {field('email', 'Email', { type: 'email', maxLength: 160, hint: 'While empty, the site shows a marked placeholder.' })}
-            {field('telegram', 'Telegram (sales)', { placeholder: '@username', maxLength: 64, hint: 'Username or t.me link. Used for “Ask in Telegram” buttons.' })}
-            {field('telegramChannel', 'Telegram channel', { placeholder: '@channel', maxLength: 64 })}
-            {field('mapsUrl', 'Map link', { type: 'url', placeholder: 'https://', className: 'a-span-2', hint: 'Full https:// link to the location on Google or Yandex Maps.' })}
+        <Panel title={t('Company')}>
+          <div className="a-grid a-grid--3">
+            {field('taxId', t('TIN (INN / STIR)'), { inputMode: 'numeric', maxLength: 20 })}
+            {field('yearsOnMarket', t('Years on the market'), { inputMode: 'numeric', maxLength: 3, hint: t('The number shown on the homepage and the About page.') })}
+            {field('priceListDate', t('Price list valid from'), { type: 'date', hint: t('Shown under the pipe size table.') })}
           </div>
         </Panel>
 
-        <Panel title="Social links" description="Full https:// links. Empty ones are hidden.">
-          <div className="a-grid a-grid--2">
-            {field('instagram', 'Instagram', { type: 'url', placeholder: 'https://instagram.com/…' })}
-            {field('linkedin', 'LinkedIn', { type: 'url', placeholder: 'https://linkedin.com/company/…' })}
-            {field('otherLinkLabel', 'Other link — label', { maxLength: 60, placeholder: 'e.g. YouTube' })}
-            {field('otherLinkUrl', 'Other link — address', { type: 'url', placeholder: 'https://' })}
-          </div>
-        </Panel>
-
-        <Panel title="Translated company details" actions={<LangTabs value={lang} onChange={setLang} />}>
-          <div className="a-grid a-grid--2">
-            <TextArea label="Short company description" hint="Shown in the footer." className="a-span-2" rows={3} maxLength={600} value={t.description ?? ''} disabled={readOnly} onChange={(e) => setTr('description', e.target.value)} />
-            <TextField label="Legal name" maxLength={200} value={t.legalName ?? ''} disabled={readOnly} onChange={(e) => setTr('legalName', e.target.value)} />
-            <TextField label="Opening hours" maxLength={200} value={t.hours ?? ''} disabled={readOnly} placeholder="e.g. Mon–Sat 9:00–18:00" onChange={(e) => setTr('hours', e.target.value)} />
-            <TextArea label="Address" rows={2} maxLength={400} value={t.address ?? ''} disabled={readOnly} onChange={(e) => setTr('address', e.target.value)} />
-            <TextArea label="Landmark" rows={2} maxLength={200} value={t.landmark ?? ''} disabled={readOnly} onChange={(e) => setTr('landmark', e.target.value)} />
-            <TextField label="Copyright line" className="a-span-2" hint="After “© year company name.”" maxLength={200} value={t.copyright ?? ''} disabled={readOnly} onChange={(e) => setTr('copyright', e.target.value)} />
-            <TextField
-              label="Default page title for search engines"
-              className="a-span-2"
-              counter={{ value: t.seoTitle ?? '', max: 60 }}
-              maxLength={200}
-              value={t.seoTitle ?? ''}
-              disabled={readOnly}
-              onChange={(e) => setTr('seoTitle', e.target.value)}
-            />
-            <TextArea
-              label="Default meta description"
-              className="a-span-2"
-              rows={3}
-              counter={{ value: t.seoDescription ?? '', max: 160 }}
-              maxLength={320}
-              value={t.seoDescription ?? ''}
-              disabled={readOnly}
-              onChange={(e) => setTr('seoDescription', e.target.value)}
-            />
-          </div>
-        </Panel>
-
-        <Panel title="Languages and search engines">
+        <Panel title={t('Name, address and hours')} description={t('Written separately for each language.')} actions={<LangTabs value={lang} onChange={setLang} />}>
           <div className="a-stack">
-            <div className="a-field">
-              <span className="a-field__label">Languages available on the website</span>
-              <div className="a-row" style={{ gap: '1.25rem' }}>
-                {LANGS.map((l) => (
-                  <label key={l} className="a-check">
-                    <input
-                      type="checkbox"
-                      checked={enabled.includes(l)}
-                      disabled={readOnly || (enabled.length === 1 && enabled.includes(l))}
-                      onChange={(e) => toggleLang(l, e.target.checked)}
-                    />
-                    <span>{LANG_LABELS[l]}</span>
-                  </label>
-                ))}
-              </div>
-              {err('languages') ? <p className="a-field__error">{err('languages')}</p> : <p className="a-field__hint">At least one language stays available. Hidden languages disappear from the language switcher.</p>}
-            </div>
-            <SelectField
-              label="Default language"
-              hint="Shown to first-time visitors."
-              value={v.defaultLanguage || 'en'}
-              disabled={readOnly}
-              error={err('defaultLanguage')}
-              onChange={(e) => setValue('defaultLanguage', e.target.value)}
-            >
-              {LANGS.filter((l) => enabled.includes(l)).map((l) => (
-                <option key={l} value={l}>
-                  {LANG_LABELS[l]}
-                </option>
-              ))}
-            </SelectField>
-            <Toggle
-              label="Allow search engines to index the website"
-              hint={
-                v.indexing === '1'
-                  ? 'On: published pages can appear in Google and Yandex. Drafts and previews are never indexed.'
-                  : 'Off: every page asks search engines not to index it (recommended while the site is a demo).'
-              }
-              checked={v.indexing === '1'}
-              disabled={readOnly}
-              onChange={(on) => setValue('indexing', on ? '1' : '0')}
-            />
+            {textFields.map((f) => (
+              <TextInput key={f.path} field={f} strings={snap.strings} lang={lang} onChange={setText} readOnly={readOnly} error={err(f.path)} />
+            ))}
           </div>
+        </Panel>
+
+        <Panel title={t('Map')} description={t('The map on the contact page and the “Open in Yandex Maps” links.')}>
+          <div className="a-grid a-grid--2">
+            {field('mapsUrl', t('Yandex Maps listing'), { type: 'url', className: 'a-span-2', maxLength: 400, hint: t('The link of the company’s card on Yandex Maps, for example https://yandex.uz/maps/org/titan_metalls/4837796595/') })}
+            {field('mapsLat', t('Latitude'), { inputMode: 'decimal', maxLength: 12 })}
+            {field('mapsLon', t('Longitude'), { inputMode: 'decimal', maxLength: 12 })}
+          </div>
+        </Panel>
+
+        <Panel title={t('Search engines')}>
+          <Toggle
+            label={t('Allow search engines to list the website')}
+            hint={v.indexing ? t('Google and Yandex may show the website in their results.') : t('The website asks search engines not to list it. Switch this on when the website goes live on its own domain.')}
+            checked={v.indexing}
+            disabled={readOnly}
+            onChange={(on) => setSnap(produce(snap, (d) => void (d.values.indexing = on)))}
+          />
         </Panel>
       </div>
     </div>

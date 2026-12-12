@@ -8,21 +8,24 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { AppEnv } from './auth.ts';
+import { compress } from 'hono/compress';
+import { can, isLocalAddress, sessionUser, socketAddress, type AppEnv } from './auth.ts';
 import { SECURITY_HEADERS } from '../shared/security.ts';
-import { ADMIN_ENABLED, DIST_DIR, HOST, MEDIA_DIR, PORT } from './config.ts';
-import { migrate } from './db.ts';
-import { ValidationError } from './entities.ts';
-import { contentPayload } from './html.ts';
+import { ADMIN_ENABLED, DIST_DIR, HOST, MEDIA_DIR, PORT, SITE_ORIGIN } from './config.ts';
+import './migrate.ts';
+import { liveRendering, renderPage, renderPreview, renderRobots, renderSitemap } from './render.ts';
 import { adminApi, authApi } from './routes-admin.ts';
-import { previewApi, publicApi } from './routes-public.ts';
 import { quoteApi } from './routes-quote.ts';
+import { ValidationError } from './site-docs.ts';
 import { startTelegramListener } from './telegram.ts';
 
-const applied = migrate();
-if (applied.length) console.log(`[db] applied migrations: ${applied.join(', ')}`);
-
 const app = new Hono<AppEnv>();
+
+/* ------------------------------------------------------------------ compression */
+
+// Pages, scripts, styles and JSON go out gzipped. Images are already compressed, and the live-update
+// stream marks itself no-transform, so both pass through untouched.
+app.use('*', compress());
 
 /* ------------------------------------------------------------------ security headers */
 
@@ -33,9 +36,9 @@ app.use('*', async (c, next) => {
 
 /* ------------------------------------------------------------------ admin switch */
 
-// The admin panel stays off until the client asks for it (TITAN_ADMIN=on in .env, then rebuild).
+// The admin panel, its API and uploaded media exist only when it is switched on (TITAN_ADMIN=on in .env, then rebuild).
 // While off, its pages, its API, the CMS endpoints and uploaded media all answer "not found".
-const ADMIN_ONLY = /^\/(admin(\/|$)|media\/|api\/(admin|auth|preview)(\/|$)|api\/public\/(content|events|inquiries)(\/|$))/;
+const ADMIN_ONLY = /^\/(admin(\/|$)|media\/|api\/(admin|auth)(\/|$))/;
 if (!ADMIN_ENABLED) {
   app.use('*', async (c, next) => {
     if (!ADMIN_ONLY.test(c.req.path)) return next();
@@ -58,23 +61,7 @@ app.use('/api/admin/*', async (c, next) => {
   return bodyLimit({ maxSize: 2 * 1024 * 1024, onError: tooLarge })(c, next);
 });
 
-app.get('/api/public/content', (c) => {
-  const payload = contentPayload();
-  const etag = `"v${payload.version}"`;
-  c.header('ETag', etag);
-  c.header('Cache-Control', 'no-cache');
-  if (c.req.header('if-none-match') === etag) return c.body(null, 304);
-  c.header('Content-Type', 'application/json; charset=utf-8');
-  if ((c.req.header('accept-encoding') ?? '').includes('gzip')) {
-    c.header('Content-Encoding', 'gzip');
-    c.header('Vary', 'Accept-Encoding');
-    return c.body(new Uint8Array(payload.gz));
-  }
-  return c.body(payload.json);
-});
 app.route('/api/public/quote', quoteApi);
-app.route('/api/public', publicApi);
-app.route('/api/preview', previewApi);
 app.route('/api/auth', authApi);
 app.route('/api/admin', adminApi);
 app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
@@ -104,7 +91,13 @@ const TYPES: Record<string, string> = {
 
 /** Serves a file from `root` without ever leaving it. */
 function sendFile(c: Context, root: string, relative: string, cache: string) {
-  const target = path.resolve(root, '.' + path.posix.normalize('/' + decodeURIComponent(relative)));
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(relative);
+  } catch {
+    return c.text('Not found', 404);
+  }
+  const target = path.resolve(root, '.' + path.posix.normalize('/' + decoded));
   if (!target.startsWith(root + path.sep)) return c.text('Not found', 404);
   let stat: fs.Stats;
   try {
@@ -117,7 +110,8 @@ function sendFile(c: Context, root: string, relative: string, cache: string) {
   c.header('ETag', etag);
   c.header('Cache-Control', cache);
   c.header('Content-Type', TYPES[path.extname(target).toLowerCase()] ?? 'application/octet-stream');
-  if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+  // A compressed response carries the same tag marked weak (W/…); both forms mean the file is unchanged.
+  if (c.req.header('if-none-match')?.replace(/^W\//, '') === etag) return c.body(null, 304);
   return c.body(new Uint8Array(fs.readFileSync(target)));
 }
 
@@ -135,13 +129,26 @@ app.get('/admin/*', (c) => {
 
 /* ------------------------------------------------------------------ public website */
 
-// The public website is prerendered by `npm run build` (scripts/prerender.mjs) from local content:
-// one HTML file per page and language. It is deliberately not connected to the CMS in this phase.
+// `npm run build` prerenders the website from its built-in content (scripts/prerender.mjs): one HTML
+// file per page and language. With the admin panel off those files are served as they are. With it
+// on, each page is rendered here from the built-in content plus what is published in the admin
+// panel (server/render.ts), so a publish shows on the website straight away, without a rebuild.
 
-/** The public origin of this request, for canonical and hreflang URLs written as __ORIGIN__. */
+const HOST_NAME = /^(?:[a-z0-9.-]{1,253}|\[[0-9a-f:]{2,45}\])(?::\d{1,5})?$/i;
+
+/**
+ * The public origin of this request, for canonical and hreflang URLs written as __ORIGIN__.
+ * SITE_ORIGIN in .env settles it. Without it the origin follows the request: these headers come from
+ * the visitor, so forwarding headers count only behind a local proxy, and a host is used only when
+ * it looks like a host name — it is written into the page.
+ */
 function originOf(c: Context): string {
-  const proto = c.req.header('x-forwarded-proto') ?? new URL(c.req.url).protocol.replace(':', '');
-  const host = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? 'localhost';
+  if (SITE_ORIGIN) return SITE_ORIGIN;
+  const proxied = isLocalAddress(socketAddress(c));
+  const forwardedProto = proxied ? c.req.header('x-forwarded-proto')?.split(',')[0].trim() : undefined;
+  const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : new URL(c.req.url).protocol.replace(':', '');
+  const hosts = [proxied ? c.req.header('x-forwarded-host') : undefined, c.req.header('host')];
+  const host = hosts.find((value) => value && HOST_NAME.test(value)) ?? 'localhost';
   return `${proto}://${host}`;
 }
 
@@ -166,7 +173,7 @@ for (const [file, type] of [
   ['sitemap.xml', 'application/xml; charset=utf-8'],
 ] as const) {
   app.get(`/${file}`, (c) => {
-    const body = readDist(file);
+    const body = liveRendering ? (file === 'robots.txt' ? renderRobots() : renderSitemap()) : readDist(file);
     if (body === null) return c.text('Not found', 404);
     c.header('Cache-Control', 'no-cache');
     c.header('Content-Type', type);
@@ -176,17 +183,20 @@ for (const [file, type] of [
 
 app.get('*', (c) => {
   const pathname = c.req.path;
+  // An address that starts with two slashes (//other-site/…) would turn the redirects below into a
+  // jump to another website. Such addresses get the "not found" page instead.
+  const offSite = /^[\/\\]{2,}/.test(pathname) || pathname.includes('\\');
   // Page files are reached by their clean address only (/about, not /about.html), as on static hosting.
-  if (pathname.endsWith('.html')) {
+  if (!offSite && pathname.endsWith('.html')) {
     const target = pathname.replace(/(\/index)?\.html$/, '') || '/';
     return c.redirect(target + (new URL(c.req.url).search || ''), 301);
   }
-  if (path.extname(pathname)) return sendFile(c, DIST_DIR, pathname.slice(1), 'public, max-age=3600');
+  if (!offSite && path.extname(pathname)) return sendFile(c, DIST_DIR, pathname.slice(1), 'public, max-age=3600');
 
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  const moved = legacyRedirects()[clean];
+  const moved = offSite ? undefined : legacyRedirects()[clean];
   if (moved) return c.redirect(moved + (new URL(c.req.url).search || ''), 301);
-  if (clean !== pathname) return c.redirect(clean + (new URL(c.req.url).search || ''), 301);
+  if (!offSite && clean !== pathname) return c.redirect(clean + (new URL(c.req.url).search || ''), 301);
 
   let segments: string[];
   try {
@@ -194,7 +204,23 @@ app.get('*', (c) => {
   } catch {
     segments = ['..'];
   }
-  const safe = segments.every((s) => /^[a-z0-9-]+$/i.test(s)) && segments.at(-1) !== '404';
+  const safe = !offSite && segments.every((s) => /^[a-z0-9-]+$/i.test(s)) && segments.at(-1) !== '404';
+
+  if (liveRendering) {
+    const address = safe ? clean : '/404';
+    // ?preview=1 shows the saved drafts instead of the published content — to signed-in editors only.
+    const user = c.req.query('preview') === '1' ? sessionUser(c) : null;
+    if (user && can(user, 'content.read')) {
+      const preview = renderPreview(address);
+      c.header('Cache-Control', 'no-store');
+      c.header('X-Robots-Tag', 'noindex, nofollow');
+      return c.html(preview.html.replaceAll('__ORIGIN__', originOf(c)), preview.status);
+    }
+    const page = renderPage(address);
+    c.header('Cache-Control', 'no-cache');
+    return c.html(page.html.replaceAll('__ORIGIN__', originOf(c)), page.status);
+  }
+
   let status: 200 | 404 = 200;
   // Pages are prerendered as <path>.html (see scripts/prerender.mjs); the home page is index.html.
   let html = safe ? readDist(segments.length ? `${segments.join('/')}.html` : 'index.html') : null;
@@ -208,6 +234,6 @@ app.get('*', (c) => {
 });
 
 serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (info) => {
-  console.log(`[titan] serving on http://${info.address}:${info.port}  (admin panel: ${ADMIN_ENABLED ? '/admin' : 'off'})`);
+  console.log(`[titan] serving on http://${info.address}:${info.port}  (admin panel: ${ADMIN_ENABLED ? '/admin' : 'off'}${ADMIN_ENABLED ? `, pages ${liveRendering ? 'rendered from published content' : 'as built'}` : ''})`);
   startTelegramListener();
 });

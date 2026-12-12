@@ -2,9 +2,11 @@
  * The product catalogue — structure only. Names, descriptions and search keywords live in the
  * dictionaries (products.<slug>), so every language stays complete and this file stays CMS-shaped:
  * a future CMS can return the same records without the components changing.
+ * These are the built-in categories; the admin panel can edit, hide, reorder and add to them
+ * (src/content.ts lays the published catalogue over this list before a page renders).
  * No runtime imports: the prerender script reads this file directly with Node.
  */
-import type { ImageKey } from './images';
+import type { PhotoKey } from './photos';
 
 export type GroupKey = 'pipeline' | 'long' | 'flat';
 
@@ -39,13 +41,13 @@ export type ParamKey =
 export interface Category {
   slug: string;
   group: GroupKey;
-  image: ImageKey;
+  image: PhotoKey;
   /** CSS object-position for the photograph. */
   focus?: string;
   glyph: Glyph;
   uses: UseKey[];
   params: ParamKey[];
-  /** Shows the verified seamless size table and selector (Steel Pipes only). */
+  /** Shows the pipe selector built on the seamless pipe price list (Steel Pipes only). Other price-list tables are in price-list.ts. */
   sizeTable?: boolean;
 }
 
@@ -71,7 +73,8 @@ export const CATEGORIES: Category[] = [
     focus: '55% 50%',
     glyph: 'elbow',
     uses: ['networks', 'energy', 'industrial'],
-    params: ['bendAngle', 'nominalDiameter', 'wallThickness', 'steelGrade', 'standard'],
+    // The price list gives elbows by outside diameter × wall, like the pipe they are welded to.
+    params: ['bendAngle', 'outerDiameter', 'wallThickness', 'steelGrade', 'standard'],
   },
   {
     slug: 'steel-flanges',

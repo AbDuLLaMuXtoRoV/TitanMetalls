@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } fro
 import type { Lang, MediaRef } from '../../shared/types';
 import { errorMessage, get, upload } from './api';
 import { useAuth } from './auth';
+import { tr, useT } from './i18n';
 import { Icon } from './icons';
 import { Button, cx, Empty, Modal, Skeleton, useFeedback } from './ui';
 
@@ -23,7 +24,8 @@ export interface MediaItem {
 
 let items = null as MediaItem[] | null;
 let loading = null as Promise<void> | null;
-let failed = null as string | null;
+/** The load error itself (not its text), so the message follows the admin language. */
+let failed = null as { error: unknown } | null;
 const subscribers = new Set<() => void>();
 const notify = () => subscribers.forEach((fn) => fn());
 
@@ -34,7 +36,7 @@ export function reloadMedia(): Promise<void> {
       failed = null;
     })
     .catch((e) => {
-      failed = errorMessage(e);
+      failed = { error: e };
     })
     .finally(() => {
       loading = null;
@@ -43,7 +45,7 @@ export function reloadMedia(): Promise<void> {
   return loading;
 }
 
-let snapshot: { items: MediaItem[] | null; failed: string | null } = { items, failed };
+let snapshot: { items: MediaItem[] | null; failed: { error: unknown } | null } = { items, failed };
 function getSnapshot() {
   if (snapshot.items !== items || snapshot.failed !== failed) snapshot = { items, failed };
   return snapshot;
@@ -51,6 +53,8 @@ function getSnapshot() {
 
 /** The media library, shared by every picker and the Media page (fetched once, refreshed after changes). */
 export function useMediaLibrary() {
+  // Re-renders on a language switch, so the error text below is translated again.
+  useT();
   const state = useSyncExternalStore(
     (fn) => {
       subscribers.add(fn);
@@ -61,7 +65,7 @@ export function useMediaLibrary() {
   useEffect(() => {
     if (!items && !loading) void reloadMedia();
   }, []);
-  return { items: state.items, error: state.failed, reload: reloadMedia };
+  return { items: state.items, error: state.failed ? errorMessage(state.failed.error) : null, reload: reloadMedia };
 }
 
 export function thumbOf(item: MediaItem | undefined | null): string | null {
@@ -86,21 +90,24 @@ export async function uploadFiles(files: File[], toast: (k: 'success' | 'error',
   files.forEach((f) => form.append('file', f));
   try {
     const res = await upload<{ created: number[]; failed: { name: string; error: string }[] }>('/admin/media', form);
-    res.failed.forEach((f) => toast('error', `${f.name}: ${f.error}`));
-    if (res.created.length) toast('success', `${res.created.length} image${res.created.length === 1 ? '' : 's'} uploaded.`);
+    res.failed.forEach((f) => toast('error', `${f.name}: ${tr(f.error)}`));
+    if (res.created.length) toast('success', tr('{n} {n|image|images} uploaded.', { n: res.created.length }));
     await reloadMedia();
     return res.created;
   } catch (error) {
     const data = (error as { data?: { failed?: { name: string; error: string }[] } }).data;
-    if (data?.failed?.length) data.failed.forEach((f) => toast('error', `${f.name}: ${f.error}`));
+    if (data?.failed?.length) data.failed.forEach((f) => toast('error', `${f.name}: ${tr(f.error)}`));
     else toast('error', errorMessage(error));
     return [];
   }
 }
 
 export function DropZone({ onFiles, busy, compact }: { onFiles: (files: File[]) => void; busy?: boolean; compact?: boolean }) {
+  const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  // One sentence with the “choose files” button inside it, wherever the language puts it.
+  const [beforeLink, afterLink = ''] = t('Drag images here, or {link}').split('{link}');
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
@@ -119,14 +126,19 @@ export function DropZone({ onFiles, busy, compact }: { onFiles: (files: File[]) 
     >
       {busy ? <span className="a-spinner" /> : <Icon name="upload" size={22} />}
       <p>
-        {busy ? 'Uploading and generating sizes…' : 'Drag images here, or'}{' '}
-        {!busy && (
-          <button type="button" className="a-link" onClick={() => input.current?.click()}>
-            choose files
-          </button>
+        {busy ? (
+          t('Uploading and generating sizes…')
+        ) : (
+          <>
+            {beforeLink}
+            <button type="button" className="a-link" onClick={() => input.current?.click()}>
+              {t('choose files')}
+            </button>
+            {afterLink}
+          </>
         )}
       </p>
-      {!compact && <small>JPEG, PNG, WebP or AVIF · up to 15 MB · at least 200 × 200 px. Web sizes are generated automatically.</small>}
+      {!compact && <small>{t('JPEG, PNG, WebP or AVIF · up to 15 MB · at least 200 × 200 px. Web sizes are generated automatically.')}</small>}
       <input
         ref={input}
         type="file"
@@ -158,6 +170,7 @@ export function MediaPicker({
   multiple?: boolean;
   selected?: number[];
 }) {
+  const { t } = useT();
   const { items: library, error, reload } = useMediaLibrary();
   const { can } = useAuth();
   const { toast } = useFeedback();
@@ -186,12 +199,12 @@ export function MediaPicker({
     <Modal
       open={open}
       onClose={onClose}
-      title={multiple ? 'Choose images' : 'Choose an image'}
+      title={multiple ? t('Choose images') : t('Choose an image')}
       size="lg"
       footer={
         multiple ? (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>{t('Cancel')}</Button>
             <Button
               variant="primary"
               disabled={!chosen.length}
@@ -200,7 +213,7 @@ export function MediaPicker({
                 onClose();
               }}
             >
-              Add {chosen.length || ''} image{chosen.length === 1 ? '' : 's'}
+              {chosen.length ? t('Add {n} {n|image|images}', { n: chosen.length }) : t('Add images')}
             </Button>
           </>
         ) : undefined
@@ -208,7 +221,7 @@ export function MediaPicker({
     >
       <div className="a-picker">
         <div className="a-picker__tools">
-          <input className="a-input" type="search" placeholder="Search by file name or alt text" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="a-input" type="search" placeholder={t('Search by file name or alt text')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {can('media.write') && (
           <DropZone
@@ -229,13 +242,13 @@ export function MediaPicker({
           <p className="a-error-text">
             {error}{' '}
             <button type="button" className="a-link" onClick={() => void reload()}>
-              Retry
+              {t('Retry')}
             </button>
           </p>
         ) : !library ? (
           <Skeleton rows={4} />
         ) : list.length === 0 ? (
-          <Empty icon="media" title={q ? 'No images match your search' : 'The library is empty'} text={q ? undefined : 'Upload an image to use it here.'} />
+          <Empty icon="media" title={q ? t('No images match your search') : t('The library is empty')} text={q ? undefined : t('Upload an image to use it here.')} />
         ) : (
           <ul className="a-picker__grid">
             {list.map((m) => {
@@ -282,13 +295,17 @@ export function ImageField({
   value,
   onChange,
   disabled,
+  original,
 }: {
   label: string;
   hint?: string;
   value: number | null;
   onChange: (id: number | null) => void;
   disabled?: boolean;
+  /** Address of the built-in photograph used while nothing is chosen. */
+  original?: string | null;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const map = useMediaMap();
   const item = value ? map.get(value) : undefined;
@@ -299,13 +316,13 @@ export function ImageField({
       </div>
       <div className="a-imagefield">
         <div className="a-imagefield__thumb">
-          {item && thumbOf(item) ? <img src={thumbOf(item)!} alt="" /> : <Icon name="media" size={24} />}
+          {item && thumbOf(item) ? <img src={thumbOf(item)!} alt="" /> : !value && original ? <img src={original} alt="" /> : <Icon name="media" size={24} />}
         </div>
         <div className="a-imagefield__info">
           {value && !item && map.size > 0 ? (
-            <p className="a-error-text">This image was deleted from the library.</p>
+            <p className="a-error-text">{t('This image was deleted from the library.')}</p>
           ) : (
-            <p>{item ? item.alt.en || item.filename : 'No image selected'}</p>
+            <p>{item ? item.alt.en || item.filename : original ? t('Original photograph') : t('No image selected')}</p>
           )}
           {item && (
             <small className="a-muted">
@@ -315,11 +332,11 @@ export function ImageField({
           {!disabled && (
             <div className="a-row">
               <Button size="sm" onClick={() => setOpen(true)}>
-                {value ? 'Change' : 'Choose image'}
+                {value ? t('Change') : original ? t('Replace') : t('Choose image')}
               </Button>
               {value && (
                 <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-                  Remove
+                  {original ? t('Use original') : t('Remove')}
                 </Button>
               )}
             </div>
@@ -348,9 +365,10 @@ export function ImagesField({
   max?: number;
   disabled?: boolean;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const map = useMediaMap();
-  const move = (from: number, to: number) => {
+  const move =(from: number, to: number) => {
     const next = [...value];
     const [x] = next.splice(from, 1);
     next.splice(to, 0, x);
@@ -370,16 +388,16 @@ export function ImagesField({
             const item = map.get(id);
             return (
               <li key={`${id}-${i}`} className="a-images__item">
-                {item && thumbOf(item) ? <img src={thumbOf(item)!} alt={item.alt.en} /> : <span className="a-images__missing">Missing</span>}
+                {item && thumbOf(item) ? <img src={thumbOf(item)!} alt={item.alt.en} /> : <span className="a-images__missing">{t('Missing')}</span>}
                 {!disabled && (
                   <div className="a-images__tools">
-                    <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                    <button type="button" aria-label={t('Move earlier')} disabled={i === 0} onClick={() => move(i, i - 1)}>
                       <Icon name="back" size={14} />
                     </button>
-                    <button type="button" aria-label="Move later" disabled={i === value.length - 1} onClick={() => move(i, i + 1)}>
+                    <button type="button" aria-label={t('Move later')} disabled={i === value.length - 1} onClick={() => move(i, i + 1)}>
                       <Icon name="chevron" size={14} />
                     </button>
-                    <button type="button" aria-label="Remove image" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                    <button type="button" aria-label={t('Remove image')} onClick={() => onChange(value.filter((_, j) => j !== i))}>
                       <Icon name="close" size={14} />
                     </button>
                   </div>
@@ -391,7 +409,7 @@ export function ImagesField({
       )}
       {!disabled && value.length < max && (
         <Button size="sm" icon="plus" onClick={() => setOpen(true)}>
-          Add images
+          {t('Add images')}
         </Button>
       )}
       {hint && <p className="a-field__hint">{hint}</p>}

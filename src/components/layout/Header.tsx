@@ -7,6 +7,7 @@ import { cx } from '../../lib/cx';
 import { ButtonLink } from '../ui/Button';
 import { LocalLink, LocalNavLink } from '../ui/LocalLink';
 import { Logo } from '../ui/Logo';
+import { PhoneNumbers } from '../ui/PhoneNumbers';
 
 const MAIN = [
   { to: '/', key: 'home' },
@@ -17,7 +18,7 @@ const MAIN = [
 ] as const;
 
 /** The mobile menu has room for the secondary page as well. */
-const MOBILE = [...MAIN.slice(0, 4), { to: '/industries', key: 'industries' }, MAIN[4]] as const;
+const MOBILE = [...MAIN.slice(0, 4), { to: '/industries', key: 'industries' }, { to: '/vacancies', key: 'vacancies' }, MAIN[4]] as const;
 
 /** EN / RU / UZ — each link opens the current page in that language. */
 export function LanguageSwitch({ className }: { className?: string }) {
@@ -31,7 +32,8 @@ export function LanguageSwitch({ className }: { className?: string }) {
           className="lang__btn"
           hrefLang={l}
           lang={l}
-          aria-label={DICTIONARIES[l].meta.label}
+          // The spoken name starts with the letters on screen ("EN — English"), so voice control can find the link by what is shown.
+          aria-label={`${DICTIONARIES[l].meta.short} — ${DICTIONARIES[l].meta.label}`}
           aria-current={l === lang ? 'true' : undefined}
           state={{ keepScroll: true }}
           replace
@@ -133,7 +135,7 @@ export function Header() {
               {t.common.requestQuote}
             </ButtonLink>
             <div className="menu__contacts">
-              <a href={SITE.phone.href}>{SITE.phone.display}</a>
+              <PhoneNumbers className="menu__phones" />
               <a href={SITE.telegram.href} target="_blank" rel="noopener noreferrer">
                 Telegram {SITE.telegram.handle}
               </a>

@@ -136,11 +136,11 @@ export function PipeSelector({ syncUrl, category = 'steel-pipes' }: PipeSelector
             : fill(copy.qtyMetres, { m: formatNumber(metres, lang, 1), t: formatNumber(tonnes, lang, 2) }),
       })
     : '';
-  const telegramHref = telegramLink(SITE.telegram.href, fill(copy.telegramMessage, { size: sizeLabel, qty: qtyText }));
+  const telegramHref = telegramLink(SITE.telegram.href, fill(copy.telegramMessage, { size: sizeLabel, standard: size.standard, qty: qtyText }));
   const quoteParams = new URLSearchParams({
     category,
     product: fill(copy.productName, { size: sizeLabel }),
-    spec: copy.spec,
+    spec: fill(copy.spec, { standard: size.standard }),
   });
   if (hasAmount) {
     quoteParams.set('qty', formatNumber(amount, lang, 2));
@@ -203,7 +203,7 @@ export function PipeSelector({ syncUrl, category = 'steel-pipes' }: PipeSelector
               <small>{copy.unitMm}</small>
             </strong>
             <span className="psel__standard">
-              {size.kind === 'cold' ? copy.coldDrawn : copy.hotRolled} · {copy.standard}
+              {size.kind === 'cold' ? copy.coldDrawn : copy.hotRolled} · {fill(copy.standard, { standard: size.standard })}
             </span>
           </div>
           <dl className="psel__facts">
@@ -229,7 +229,7 @@ export function PipeSelector({ syncUrl, category = 'steel-pipes' }: PipeSelector
               <h4>{group.title}</h4>
               <span>{fill(copy.sizeCount, { n: group.sizes.length })}</span>
             </div>
-            <ul className="psel__chips" role="group" aria-label={group.title}>
+            <ul className="psel__chips" aria-label={group.title}>
               {group.sizes.map((item) => (
                 <li key={item.id}>
                   <button

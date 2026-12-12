@@ -1,8 +1,7 @@
 /**
- * Types shared by the server, the public website and the admin panel.
- * "Snapshot" types are the editable shape of each entity: the admin edits them,
- * the server stores them as structured rows, and publishing freezes them as a version.
- * "Public" types are what the website receives, already resolved for one language.
+ * Types shared by the server and the admin panel: languages, roles and permissions, and the
+ * shape of the documents the admin edits (a page's texts, a product category, the site
+ * photographs, the company settings). What the website receives is in shared/overlay.ts.
  */
 
 export const LANGS = ['en', 'ru', 'uz'] as const;
@@ -36,139 +35,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   viewer: 'Viewer',
 };
 
-export const GLYPHS = ['round', 'square', 'rectangular', 'galvanized', 'plate', 'sheet', 'coil', 'elbow', 'rebar', 'angle'] as const;
-export type Glyph = (typeof GLYPHS)[number];
-
-export const AVAILABILITY = ['in_stock', 'on_order', 'on_request'] as const;
-export type Availability = (typeof AVAILABILITY)[number];
-
 export const INQUIRY_STATUSES = ['new', 'in_progress', 'contacted', 'completed', 'archived'] as const;
 export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
-
-/* ------------------------------------------------------------------ snapshots */
-
-export interface CategorySnap {
-  slug: string;
-  sortOrder: number;
-  imageId: number | null;
-  tr: Localized<{ name: string; description: string }>;
-}
-
-export interface SpecSnap {
-  tr: Localized<{ label: string; value: string | null }>;
-}
-
-export interface ProductSnap {
-  slug: string;
-  categoryId: number;
-  sortOrder: number;
-  imageId: number | null;
-  imageFocus: string;
-  gallery: number[];
-  glyph: Glyph;
-  featured: boolean;
-  price: number | null;
-  currency: string;
-  showPrice: boolean;
-  availability: Availability | null;
-  inquiryOnly: boolean;
-  hasSizeTable: boolean;
-  specs: SpecSnap[];
-  tr: Localized<{
-    name: string;
-    short: string;
-    description: string;
-    material: string;
-    applications: string;
-    specify: string;
-    metaTitle: string;
-    metaDescription: string;
-  }>;
-}
-
-export interface IndustrySnap {
-  slug: string;
-  sortOrder: number;
-  imageId: number | null;
-  imageFocus: string;
-  ratio: string;
-  productIds: number[];
-  tr: Localized<{ name: string; lead: string; text: string }>;
-}
-
-export interface NewsSnap {
-  slug: string;
-  publishedOn: string;
-  category: 'guide' | 'update';
-  author: string;
-  imageId: number | null;
-  imageFocus: string;
-  isDemo: boolean;
-  tr: Localized<{ title: string; excerpt: string; body: string; metaTitle: string; metaDescription: string }>;
-}
-
-export interface SectionSnap {
-  key: string;
-  visible: boolean;
-  ctaHref: string;
-  cta2Href: string;
-  images: number[];
-  tr: Localized<{ title: string; subtitle: string; body: string; ctaLabel: string; cta2Label: string }>;
-  items: { tr: Localized<{ title: string; text: string }> }[];
-}
-
-export interface PageSnap {
-  key: string;
-  sections: SectionSnap[];
-  seo: {
-    ogImageId: number | null;
-    canonical: string;
-    noindex: boolean;
-    tr: Localized<{ title: string; description: string; ogTitle: string; ogDescription: string }>;
-  };
-}
-
-export interface NavigationSnap {
-  items: { location: 'main' | 'footer'; href: string; visible: boolean; tr: Localized<{ label: string }> }[];
-}
-
-export interface SettingsSnap {
-  values: Record<string, string>;
-  tr: Localized<Record<string, string>>;
-}
-
-export interface TranslationsSnap {
-  strings: Record<string, Localized<string>>;
-}
-
-/** Non-localized general settings, with their defaults. */
-export const SETTING_KEYS = [
-  'companyName',
-  'taxId',
-  'phone',
-  'email',
-  'telegram',
-  'telegramChannel',
-  'instagram',
-  'linkedin',
-  'otherLinkLabel',
-  'otherLinkUrl',
-  'mapsUrl',
-  'logoId',
-  'faviconId',
-  'yearsOnMarket',
-  'priceListDate',
-  'defaultLanguage',
-  'languages',
-  'indexing',
-] as const;
-export type SettingKey = (typeof SETTING_KEYS)[number];
-
-/** Localized general settings. */
-export const SETTING_TR_KEYS = ['description', 'legalName', 'address', 'landmark', 'hours', 'copyright', 'seoTitle', 'seoDescription'] as const;
-export type SettingTrKey = (typeof SETTING_TR_KEYS)[number];
-
-/* ------------------------------------------------------------------ public content */
 
 export interface MediaRef {
   id: number;
@@ -179,153 +47,113 @@ export interface MediaRef {
   alt: string;
 }
 
-export interface PublicItem {
-  title: string;
-  text: string;
+/* ------------------------------------------------------------------ admin documents */
+
+/** Workflow state of a document, as the editor screens show it. */
+export interface DocMeta {
+  status: 'published' | 'draft';
+  has_changes: number;
+  updated_at: string;
+  updated_by_name: string | null;
+  published_version_id: number | null;
 }
 
-export interface PublicSection {
-  key: string;
-  title: string;
-  subtitle: string;
-  body: string[];
-  ctaLabel: string;
-  ctaHref: string;
-  cta2Label: string;
-  cta2Href: string;
-  images: MediaRef[];
-  items: PublicItem[];
-}
-
-export interface PublicSeo {
-  title: string;
-  description: string;
-  ogTitle: string;
-  ogDescription: string;
-  ogImage: MediaRef | null;
-  canonical: string;
-  noindex: boolean;
-}
-
-export interface PublicPage {
-  key: string;
-  /** Visible sections only, in display order. */
-  sections: PublicSection[];
-  seo: PublicSeo;
-}
-
-export interface PublicCategory {
-  slug: string;
-  name: string;
-  description: string;
-  image: MediaRef | null;
-}
-
-export interface PublicProduct {
-  slug: string;
-  category: string;
-  name: string;
-  short: string;
-  description: string[];
-  material: string;
-  applications: string[];
-  specs: { label: string; value: string | null }[];
-  specify: string[];
-  image: MediaRef | null;
-  focus: string;
-  gallery: MediaRef[];
-  glyph: Glyph;
-  featured: boolean;
-  price: number | null;
-  currency: string;
-  showPrice: boolean;
-  availability: Availability | null;
-  inquiryOnly: boolean;
-  hasSizeTable: boolean;
-  seo: { title: string; description: string };
-}
-
-export interface PublicIndustry {
-  slug: string;
-  name: string;
-  lead: string;
-  text: string;
-  image: MediaRef | null;
-  focus: string;
-  ratio: string;
-  products: string[];
-}
-
-export interface ArticleSection {
-  heading?: string;
-  paragraphs: string[];
-  list?: string[];
-}
-
-export interface PublicArticle {
-  slug: string;
-  date: string;
-  category: 'guide' | 'update';
-  author: string;
-  isDemo: boolean;
-  image: MediaRef | null;
-  focus: string;
-  title: string;
-  excerpt: string;
-  sections: ArticleSection[];
-  seo: { title: string; description: string };
-}
-
-export interface PublicNavItem {
+/** One editable text of the website, addressed by its dictionary path ("home.hero.line1"). */
+export interface TextFieldDef {
+  path: string;
   label: string;
-  href: string;
+  /** Suggested height of the input, in lines. */
+  rows: number;
+  max: number;
+  /** {placeholders} the text must keep — they are filled in by the website. */
+  placeholders: string[];
+  /** The built-in text, per language. */
+  default: Localized<string>;
 }
 
-export interface PublicSettings {
-  companyName: string;
+export interface TextSectionDef {
+  key: string;
+  label: string;
+  fields: TextFieldDef[];
+}
+
+/** Editable texts as the editor holds them: every field, in every language. */
+export interface TextSnap {
+  strings: Record<string, Localized<string>>;
+}
+
+export interface PageInfo {
+  key: string;
+  label: string;
   description: string;
-  legalName: string;
-  taxId: string;
-  phone: { display: string; href: string } | null;
+  /** Where the page lives on the website; null for texts shared by several pages. */
+  path: string | null;
+}
+
+export interface PhotoSlot {
+  key: string;
+  /** Where the photograph is used. */
+  label: string;
+  original: { src: string; width: number; height: number };
+}
+
+export interface PhotosSnap {
+  /** Replacement from the media library per slot; null keeps the original photograph. */
+  images: Record<string, number | null>;
+  /** Descriptions for screen readers, by "images.<slot>". */
+  strings: Record<string, Localized<string>>;
+}
+
+export interface SettingsValues {
+  phone: string;
+  jobsPhone: string;
   email: string;
-  address: string;
-  landmark: string;
-  hours: string;
-  telegram: { handle: string; href: string } | null;
-  telegramChannel: { handle: string; href: string } | null;
-  instagram: string;
-  linkedin: string;
-  otherLink: { label: string; href: string } | null;
-  mapsUrl: string;
-  logo: MediaRef | null;
-  favicon: MediaRef | null;
-  yearsOnMarket: number;
+  telegram: string;
+  telegramChannel: string;
+  taxId: string;
   priceListDate: string;
-  copyright: string;
-  seoTitle: string;
-  seoDescription: string;
-  defaultLanguage: Lang;
-  languages: Lang[];
+  yearsOnMarket: string;
+  mapsUrl: string;
+  mapsLat: string;
+  mapsLon: string;
   indexing: boolean;
 }
 
-export interface SiteBundle {
-  lang: Lang;
-  /** Interface strings (buttons, labels, messages) as a nested object. */
-  ui: Record<string, unknown>;
-  settings: PublicSettings;
-  navigation: { main: PublicNavItem[]; footer: PublicNavItem[] };
-  pages: Record<string, PublicPage>;
-  categories: PublicCategory[];
-  products: PublicProduct[];
-  industries: PublicIndustry[];
-  articles: PublicArticle[];
+export interface SettingsSnap {
+  values: SettingsValues;
+  strings: Record<string, Localized<string>>;
 }
 
-export interface SiteContent {
-  version: number;
-  preview: boolean;
-  bundles: Record<Lang, SiteBundle>;
+export interface ProductText {
+  name: string;
+  short: string;
+  lead: string;
+  /** Paragraphs separated by an empty line. */
+  body: string;
+  keywords: string;
+  imageAlt: string;
+}
+
+export interface ProductSnap {
+  slug: string;
+  group: string;
+  uses: string[];
+  params: string[];
+  glyph: string;
+  /** CSS object-position of the photograph ("50% 40%"), or empty for the centre. */
+  focus: string;
+  /** Photograph from the media library; null keeps the built-in one. */
+  imageId: number | null;
+  hidden: boolean;
+  tr: Localized<ProductText>;
+}
+
+/** Choices offered by the product editor, with their English names. */
+export interface ProductOptions {
+  groups: { key: string; label: string }[];
+  uses: { key: string; label: string }[];
+  params: { key: string; label: string }[];
+  glyphs: string[];
 }
 
 /** Splits text into paragraphs on blank lines. */

@@ -3,13 +3,24 @@
  * requires (a CSRF guard); the session itself is an httpOnly cookie the browser sends automatically.
  * Permissions are enforced by the server — the UI only hides what the role cannot do.
  */
+import { msg, tr } from './i18n';
 
+type Vars = Record<string, string | number>;
+
+/**
+ * `message` is translated into the admin language when the error is created; `text` and `vars`
+ * keep the English original so `errorMessage()` can translate it again after a language switch.
+ */
 export class ApiError extends Error {
   status: number;
   field?: string;
   data: Record<string, unknown>;
-  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
-    super(message);
+  text: string;
+  vars?: Vars;
+  constructor(status: number, message: string, data: Record<string, unknown> = {}, vars?: Vars) {
+    super(tr(message, vars));
+    this.text = message;
+    this.vars = vars;
     this.status = status;
     this.field = typeof data.field === 'string' ? data.field : undefined;
     this.data = data;
@@ -39,18 +50,14 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, for
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
-    throw new ApiError(0, 'The server could not be reached. Check your connection and try again.');
+    throw new ApiError(0, msg('The server could not be reached. Check your connection and try again.'));
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized?.();
-    const message =
-      typeof data.error === 'string'
-        ? data.error
-        : res.status === 403
-          ? 'Your role does not allow this action.'
-          : `Request failed (${res.status}).`;
-    throw new ApiError(res.status, message, data);
+    if (typeof data.error === 'string') throw new ApiError(res.status, data.error, data);
+    if (res.status === 403) throw new ApiError(res.status, msg('Your role does not allow this action.'), data);
+    throw new ApiError(res.status, msg('Request failed ({status}).'), data, { status: res.status });
   }
   return data as T;
 }
@@ -63,7 +70,7 @@ export const del = <T>(path: string) => api<T>(path, { method: 'DELETE' });
 export const upload = <T>(path: string, form: FormData) => api<T>(path, { method: 'POST', form });
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong.';
+  if (error instanceof ApiError) return tr(error.text, error.vars);
+  if (error instanceof Error) return tr(error.message);
+  return tr('Something went wrong.');
 }

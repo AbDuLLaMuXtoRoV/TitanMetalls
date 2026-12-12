@@ -591,3 +591,62 @@
 @media (max-width: 860px) {
   .product-related__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Price-list size tables (elbows, stainless pipe and sheet) ------------- */
+
+.ptables {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4rem);
+}
+.ptable__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.ptable__head h3 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.ptable__head span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.ptable__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+}
+.ptable__list--wide { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.ptable__size {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.ptable__size:hover,
+.ptable__size:focus-visible {
+  background: var(--fg);
+  color: var(--bg);
+}
+.ptable__note {
+  max-width: 62ch;
+  margin-top: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+@media (max-width: 560px) {
+  .ptable__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ptable__list--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ptable__size { padding-inline: 0.35rem; font-size: 0.8125rem; }
+}

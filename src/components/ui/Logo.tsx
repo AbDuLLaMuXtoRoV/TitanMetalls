@@ -22,7 +22,7 @@ export function Logo({ className }: { className?: string }) {
     <span className={cx('logo', className)}>
       <LogoMark />
       <span className="logo__word" aria-hidden="true">
-        <b>{first}</b>
+        <b>{first}</b>{' '}
         <span>{rest.join(' ')}</span>
       </span>
     </span>

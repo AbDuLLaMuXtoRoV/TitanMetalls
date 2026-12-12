@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { CategoryCard, catalogIndex } from '../components/CategoryCard';
 import { PipeSelector } from '../components/PipeSelector';
+import { SizeTables } from '../components/SizeTables';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { CtaBand } from '../components/ui/CtaBand';
 import { LocalLink } from '../components/ui/LocalLink';
@@ -10,6 +11,7 @@ import { ProfileGlyph } from '../components/ui/ProfileGlyph';
 import { Reveal } from '../components/ui/Reveal';
 import { CATEGORIES, getCategory, type Category, type ParamKey } from '../data/catalog';
 import { seamlessSizes } from '../data/pipe-sizes';
+import { SIZE_TABLES } from '../data/price-list';
 import { SITE } from '../data/site';
 import { useSeo } from '../hooks/useSeo';
 import { fill, useI18n, type Dictionary, type Lang } from '../i18n';
@@ -24,26 +26,47 @@ function related(category: Category): Category[] {
 }
 
 /**
- * Values confirmed by the company price list (Steel Pipes only). Every other field is
- * "on request": nothing is filled in that the company has not supplied.
+ * Values confirmed by a company price list, with the date that list is valid from: seamless pipe
+ * and seamless elbows. Every other field is "on request": nothing is filled in that the company
+ * has not supplied.
  */
-function verifiedValues(t: Dictionary, lang: Lang): Partial<Record<ParamKey, string>> {
+function verifiedValues(category: Category, t: Dictionary, lang: Lang): { values: Partial<Record<ParamKey, string>>; date: string } | null {
   const v = t.product.verified;
-  const walls = [...seamlessSizes.cold, ...seamlessSizes.hot].map(([, s]) => s);
   const mm = t.selector.unitMm;
-  return {
-    pipeType: `${v.type} · ${v.typeValue}`,
-    steelGrade: v.gradeValue,
-    standard: v.standardValue,
-    outerDiameter: v.rangeValue,
-    wallThickness: `${formatNumber(Math.min(...walls), lang, 1)}–${formatNumber(Math.max(...walls), lang, 1)} ${mm}`,
-  };
+  const range = (values: number[]) => `${formatNumber(Math.min(...values), lang, 1)}–${formatNumber(Math.max(...values), lang, 1)} ${mm}`;
+  if (category.sizeTable) {
+    return {
+      date: SITE.priceListDate,
+      values: {
+        pipeType: `${v.type} · ${v.typeValue}`,
+        steelGrade: v.gradeValue,
+        standard: v.standardValue,
+        outerDiameter: v.rangeValue,
+        wallThickness: range([...seamlessSizes.cold, ...seamlessSizes.hot].map(([, s]) => s)),
+      },
+    };
+  }
+  // Seamless 90° elbows have their own price list, with its own date.
+  const elbows = SIZE_TABLES[category.slug]?.find((table) => table.key === 'elbows90');
+  if (elbows) {
+    return {
+      date: elbows.validFrom,
+      values: {
+        bendAngle: '90°',
+        steelGrade: v.gradeValue,
+        outerDiameter: range(elbows.sizes.map(([d]) => d)),
+        wallThickness: range(elbows.sizes.map(([, s]) => s)),
+      },
+    };
+  }
+  return null;
 }
 
 function Specs({ category }: { category: Category }) {
   const { t, lang, formatDate } = useI18n();
-  const verified = category.sizeTable ? verifiedValues(t, lang) : {};
-  const hasVerified = Object.keys(verified).length > 0;
+  const known = verifiedValues(category, t, lang);
+  const verified = known?.values ?? {};
+  const hasVerified = !!known;
 
   return (
     <Reveal className="specs" delay={120}>
@@ -58,7 +81,7 @@ function Specs({ category }: { category: Category }) {
         ))}
       </dl>
       <p className="specs__note">{t.product.specsNote}</p>
-      {hasVerified && <p className="specs__source">{fill(t.product.verifiedNote, { date: formatDate(SITE.priceListDate) })}</p>}
+      {known && <p className="specs__source">{fill(t.product.verifiedNote, { date: formatDate(known.date) })}</p>}
     </Reveal>
   );
 }
@@ -75,6 +98,8 @@ function Product({ category }: { category: Category }) {
   const { t } = useI18n();
   const copy = t.products[category.slug as keyof typeof t.products];
   const quoteTo = `/quote?category=${category.slug}`;
+  const hasTables = !!SIZE_TABLES[category.slug]?.length;
+  const tablesHeading = (t.product.tables.heading as Record<string, string>)[category.slug] ?? t.product.verifiedTitle;
   useSeo({ title: copy.name, description: `${copy.lead} ${copy.short}`, image: imageUrl(category.image, 1000) });
 
   return (
@@ -116,10 +141,16 @@ function Product({ category }: { category: Category }) {
           <Reveal className="product-overview__text">
             <p className="t-lead">{copy.body[0]}</p>
             <p className="t-body">{copy.body[1]}</p>
-            {category.sizeTable && (
+            {category.sizeTable ? (
               <a href="#sizes" className="text-link product-overview__jump">
                 <span>{t.product.selectorTitle}</span>
               </a>
+            ) : (
+              hasTables && (
+                <a href="#price-list" className="text-link product-overview__jump">
+                  <span>{tablesHeading.replace(/\.$/, '')}</span>
+                </a>
+              )
             )}
           </Reveal>
           <Specs category={category} />
@@ -140,6 +171,24 @@ function Product({ category }: { category: Category }) {
               </Reveal>
             </div>
             <PipeSelector syncUrl category={category.slug} />
+          </div>
+        </section>
+      )}
+
+      {hasTables && (
+        <section className={`section ${category.sizeTable ? 'theme-dark' : 'theme-white'} product-tables`} id="price-list">
+          <div className="wrap">
+            <div className="head">
+              <div className="head__main">
+                <Reveal as="h2" className="t-h2">
+                  {tablesHeading}
+                </Reveal>
+              </div>
+              <Reveal className="head__aside" delay={100}>
+                <p>{t.product.tables.text}</p>
+              </Reveal>
+            </div>
+            <SizeTables category={category.slug} />
           </div>
         </section>
       )}

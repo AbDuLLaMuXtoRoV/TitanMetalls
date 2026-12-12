@@ -32,6 +32,8 @@ export const uz: Dictionary = {
     writeTelegram: "Telegramda yoziş",
     telegramChannel: "Telegram kanal",
     phone: "Telefon",
+    phoneSales: "Savdo bölimi",
+    phoneJobs: "Vakansiyalar",
     email: "Elektron poçta",
     address: "Manzil",
     delivery: "Yetkazib beriş",
@@ -50,6 +52,7 @@ export const uz: Dictionary = {
     industries: "Sohalar",
     contacts: "Kontaktlar",
     quote: "Narx söraş",
+    vacancies: "Vakansiyalar",
   },
 
   company: {
@@ -125,20 +128,20 @@ export const uz: Dictionary = {
       short: "16 dan 530 mm gaça çoksiz pölat quvurlar — assortimentimiz asosi.",
       lead: "Pölat quvurlar — biznesimiz asosi. Biz ularni Özbekistonda yetti yildan beri yetkazib beramiz.",
       body: [
-        "Amaldagi narxnomamizda GOST 8732-78 böyiça 20-pölatdan çoksiz quvurlar bor: taşqi diametri 16 dan 51 mm gaça sovuq prokatlangan va 57 dan 530 mm gaça issiq prokatlangan.",
-        "Quyidagi tanlagiçda narxnomadagi barça ölçamlar, 1 metrning nazariy oğirligi va bir tonnadagi metr körsatilgan. Kerakli ölçamni tanlab, sörovingizga qöşing. Boşqa turdagi va ölçamdagi quvurlar sörov böyiça muhokama qilinadi.",
+        "Amaldagi narxnomamizda 20-pölatdan çoksiz quvurlar bor: taşqi diametri 16 dan 51 mm gaça sovuq prokatlangan va 57 dan 530 mm gaça issiq prokatlangan, GOST 8734-75 va GOST 8732-78 böyiça.",
+        "Quyidagi tanlagiçda narxnomadagi barça ölçamlar, 1 metrning nazariy oğirligi va bir tonnadagi metr körsatilgan. Kerakli ölçamni tanlab, sörovingizga qöşing. Narxnomada AISI 304 va AISI 321 zanglamaydigan çoksiz quvurlar ham bor; boşqa turdagi va ölçamdagi quvurlar sörov böyiça muhokama qilinadi.",
       ],
-      keywords: "quvur quvurlar truba çoksiz dumaloq gost 8732 20-pölat",
+      keywords: "quvur quvurlar truba çoksiz dumaloq gost 8732 gost 8734 20-pölat zanglamaydigan nerjaveyka aisi 304 321",
     },
     "steel-elbows": {
       name: "Pölat tirsaklar",
-      short: "Quvur ötkazgiç yönalişini özgartiriş uçun tirsaklar.",
+      short: "Taşqi diametri 25 dan 325 mm gaça çoksiz 90° pölat tirsaklar.",
       lead: "Tirsaklar quvur ötkazgiç yönalişini özgartiradi va quvur bilan birga liniyaga payvandlanadi.",
       body: [
-        "Pölat tirsaklar (otvodlar) quvurlar, flanetslar va zadvijkalar bilan bir qatorda eng köp söraladigan quvur ötkazgiç detallaridan biri — ularni liniyaning boşqa elementlari bilan birga buyurtma qiliş qulay.",
-        "Bukiliş burçagi, şartli diametr, devor qalinligi va standartni körsating — jamoamiz nimani yetkazib beriş mumkinligini tasdiqlaydi.",
+        "Narxnomamizda 20-pölatdan çoksiz 90° tirsaklar (otvodlar) bor, ölçamlari 25 × 3 dan 325 × 10 mm gaça (taşqi diametr × devor). Tirsaklar eng köp söraladigan quvur ötkazgiç detallaridan biri — ularni quvurlar, flanetslar va zadvijkalar bilan birga buyurtma qiliş qulay.",
+        "Quyidagi röyxatdan ölçamni tanlang yoki bukiliş burçagi, taşqi diametr, devor qalinligi va standartni körsating — jamoamiz nimani yetkazib beriş mumkinligini tasdiqlaydi.",
       ],
-      keywords: "tirsak tirsaklar otvod otvodlar bukilma fiting 90 45 gradus",
+      keywords: "tirsak tirsaklar otvod otvodlar bukilma fiting çoksiz troynik 90 45 gradus",
     },
     "steel-flanges": {
       name: "Pölat flanetslar",
@@ -205,10 +208,10 @@ export const uz: Dictionary = {
       short: "Konstruksiyalar, metall işlov beriş va qoplama uçun pölat list.",
       lead: "Pölat list metall konstruksiyalar, metall işlov beriş, qoplama, idişlar va ta’mirlaş işlarida qöllaniladi.",
       body: [
-        "List qalinligi va ölçami böyiça buyurtma qilinadi — vazifaga qarab issiq yoki sovuq prokatlangan.",
+        "List qalinligi va ölçami böyiça buyurtma qilinadi — vazifaga qarab issiq yoki sovuq prokatlangan. Narxnomada qalinligi 1 dan 20 mm gaça AISI 321 zanglamaydigan list ham bor.",
         "Qalinlik, list ölçami, pölat markasi va prokat turini körsating — yetkazib beriş imkoniyatini tasdiqlaymiz.",
       ],
-      keywords: "list listlar list prokat tunuka issiq sovuq prokatlangan",
+      keywords: "list listlar list prokat tunuka issiq sovuq prokatlangan zanglamaydigan nerjaveyka aisi 321",
     },
   },
 
@@ -268,7 +271,7 @@ export const uz: Dictionary = {
     seo: {
       title: "TITAN METALLS — Özbekistonda pölat quvurlar va metall prokat",
       description:
-        "Özbekistonda metall prokat savdosi va yetkazib beriş: pölat quvurlar, tirsaklar, flanetslar, zadvijkalar, armatura, burçak, şveller, katanka va pölat list. Yetti yillik tajriba va butun mamlakat böylab yetkazib beriş.",
+        "Özbekistonda metall prokat savdosi: pölat quvurlar, tirsaklar, flanetslar, zadvijkalar, armatura, burçak, şveller, katanka va pölat list. Yetti yillik tajriba, butun mamlakat böylab yetkazib beriş.",
     },
     hero: {
       line1: "Metall yetkazib berişda",
@@ -368,9 +371,43 @@ export const uz: Dictionary = {
       grade: "Pölat markasi",
       gradeValue: "20",
       standard: "Standart",
-      standardValue: "GOST 8732-78",
+      standardValue: "GOST 8734-75 · GOST 8732-78",
       range: "Taşqi diametr",
       rangeValue: "16–530 mm",
+    },
+    tables: {
+      heading: {
+        "steel-pipes": "Zanglamaydigan çoksiz quvurlar.",
+        "steel-elbows": "Narxnomadagi tirsak ölçamlari.",
+        "steel-sheets": "Narxnomadagi zanglamaydigan list.",
+      },
+      text: "Ölçamni tanlang — sörov şu ölçam bilan boşlanadi. Narxlar va mavjudlik sörov böyiça ma’lum qilinadi.",
+      note: "Narxnoma {date}dan amal qiladi.",
+      elbows90: {
+        title: "Çoksiz pölat tirsaklar, 90°",
+        meta: "20-pölat · taşqi diametr × devor, mm",
+        product: "Çoksiz tirsak 90° {size} mm",
+        spec: "20-pölat",
+        extra: "Şu narxnomada 108 × 14 mm troynik ham bor.",
+      },
+      stainless304: {
+        title: "Zanglamaydigan çoksiz quvur, AISI 304",
+        meta: "Taşqi diametr × devor, mm",
+        product: "Zanglamaydigan çoksiz quvur {size} mm",
+        spec: "AISI 304",
+      },
+      stainless321: {
+        title: "Zanglamaydigan çoksiz quvur, AISI 321",
+        meta: "Taşqi diametr × devor, mm",
+        product: "Zanglamaydigan çoksiz quvur {size} mm",
+        spec: "AISI 321",
+      },
+      stainlessSheet321: {
+        title: "Zanglamaydigan list, AISI 321",
+        meta: "Qalinlik × en × uzunlik, mm",
+        product: "Zanglamaydigan list {size} mm",
+        spec: "AISI 321",
+      },
     },
     selectorTitle: "Ölçamni tanlang. Oğirlikni biling.",
     selectorText: "Narxnomamizdagi barça çoksiz quvur ölçamlari töğri nisbatda — 1 metrning nazariy oğirligi va tonnani metrga hisoblaş bilan.",
@@ -404,10 +441,10 @@ export const uz: Dictionary = {
     telegram: "Telegram orqali söraş",
     inquiry: "Sörovga qöşiş",
     note: "Nazariy oğirlik pölat ziçligi 7,85 g/sm³ böyiça hisoblangan; haqiqiy oğirlik GOST ruxsat etilgan çetlanişlari doirasida farq qilişi mumkin. Ölçamlar {date}dan amal qiladigan narxnoma asosida.",
-    standard: "GOST 8732-78 · 20-pölat",
-    telegramMessage: "Assalomu alaykum! Menga {size} mm çoksiz pölat quvur kerak (GOST 8732-78, 20-pölat).{qty} Mavjudligi va narxini aytib bera olasizmi?",
+    standard: "GOST {standard} · 20-pölat",
+    telegramMessage: "Assalomu alaykum! Menga {size} mm çoksiz pölat quvur kerak (GOST {standard}, 20-pölat).{qty} Mavjudligi va narxini aytib bera olasizmi?",
     productName: "Çoksiz quvur {size} mm",
-    spec: "GOST 8732-78, 20-pölat",
+    spec: "GOST {standard}, 20-pölat",
     qty: " Miqdori: {value}.",
     qtyTonnes: "{t} t (≈ {m} m)",
     qtyMetres: "{m} m (≈ {t} t)",
@@ -538,6 +575,21 @@ export const uz: Dictionary = {
     formText: "Nima kerakligini ayting. Sörov qançalik batafsil bölsa, taklifimiz şunçalik aniq böladi.",
   },
 
+  vacancies: {
+    seo: {
+      title: "Vakansiyalar",
+      description: "TITAN METALLS — Toşkentdagi metall prokat savdosi va yetkazib beriş kompaniyasida iş. Oçiq vakansiyalar va iş şartlari haqida biliş uçun {phone} raqamiga qönğiroq qiling.",
+    },
+    title: "Vakansiyalar",
+    lead: "TITAN METALLS’da işlaşni xohlaysizmi? Oçiq vakansiyalar va iş şartlari haqida biliş uçun bizga qönğiroq qiling.",
+    phoneLabel: "Iş masalalari böyiça telefon",
+    callText: "Qaysi vakansiyalar oçiqligi, iş nimalardan iborat ekani va şartlari haqida biliş uçun şu raqamga qönğiroq qiling.",
+    call: "Vakansiya böyiça qönğiroq qiliş",
+    askTitle: "Nimalar haqida söraş mumkin",
+    ask: ["Hozir qaysi vakansiyalar oçiq", "Iş nimalardan iborat", "Iş grafigi va şartlari", "Qanday ariza beriş mumkin"],
+    ordersNote: "Bu raqam faqat iş masalalari uçun. Buyurtmalar va narxlar böyiça {phone} raqamiga qönğiroq qiling yoki kontaktlarni körib çiqing.",
+  },
+
   quote: {
     seo: {
       title: "Narx söraş",
@@ -635,7 +687,7 @@ export const uz: Dictionary = {
       range: "çoksiz quvurlarning taşqi diametrlari, mm",
     },
     chart: {
-      eyebrow: "Çoksiz quvurlar · GOST 8732-78 · 20-pölat",
+      eyebrow: "Çoksiz quvurlar · GOST 8734-75 / 8732-78 · 20-pölat",
       title: "Butun narxnoma — bitta grafikda.",
       text: "Har bir nuqta — biz yetkazib beradigan quvur: gorizontal böyiça taşqi diametr, vertikal böyiça devor qalinligi. Nuqta qançalik katta bölsa, metr şunçalik oğir. Oğirligini köriş uçun nuqta ustiga olib boring, tanlagiçda oçiş uçun bosing.",
       xAxis: "Taşqi diametr, mm (logarifmik şkala)",

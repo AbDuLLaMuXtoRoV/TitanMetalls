@@ -1,5 +1,6 @@
 import { QuoteForm } from '../components/QuoteForm';
 import { PageHero } from '../components/ui/PageHero';
+import { PhoneNumbers } from '../components/ui/PhoneNumbers';
 import { SITE } from '../data/site';
 import { useSeo } from '../hooks/useSeo';
 import { useI18n } from '../i18n';
@@ -14,9 +15,7 @@ export function QuoteAside() {
       <div className="quote-aside__block">
         <h2>{a.talkTitle}</h2>
         <p>{a.talkText}</p>
-        <a href={SITE.phone.href} className="quote-aside__phone">
-          {SITE.phone.display}
-        </a>
+        <PhoneNumbers className="quote-aside__phones" linkClassName="quote-aside__phone" />
         <a href={SITE.telegram.href} target="_blank" rel="noopener noreferrer" className="quote-aside__tg">
           Telegram {SITE.telegram.handle}
         </a>

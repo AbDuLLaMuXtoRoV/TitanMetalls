@@ -12,10 +12,22 @@ export const DATA_DIR = process.env.TITAN_DATA_DIR ? path.resolve(process.env.TI
 export const DB_PATH = path.join(DATA_DIR, 'titan.db');
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 export const DIST_DIR = path.join(ROOT, 'dist');
-export const SEED_IMAGES_DIR = path.join(ROOT, 'seed', 'images');
 
-/** The admin panel is off until the client asks for it. Set TITAN_ADMIN=on in .env and rebuild to enable. */
+/** The admin panel, and rendering pages from the content published in it. TITAN_ADMIN=on in .env, then rebuild. */
 export const ADMIN_ENABLED = process.env.TITAN_ADMIN === 'on';
+
+/**
+ * The website's public address, for example https://example.uz. When set, canonical links, the sitemap
+ * and social previews always use it. When empty they follow the address each request arrived at.
+ */
+export const SITE_ORIGIN = (() => {
+  const value = (process.env.SITE_ORIGIN ?? '').trim().replace(/\/+$/, '');
+  if (!value) return '';
+  if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(value)) {
+    throw new Error(`SITE_ORIGIN must look like https://example.uz — got ${value}`);
+  }
+  return value;
+})();
 
 export const PORT = Number(process.env.PORT || 4173);
 export const HOST = process.env.HOST || '127.0.0.1';

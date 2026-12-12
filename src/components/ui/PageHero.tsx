@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ImageKey } from '../../data/images';
+import type { PhotoKey } from '../../data/photos';
 import { useI18n } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { LocalLink } from './LocalLink';
@@ -34,7 +34,7 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
 interface PageHeroProps {
   title: string;
   lead?: string;
-  image?: ImageKey;
+  image?: PhotoKey;
   focus?: string;
   crumbs?: Crumb[];
   /** Extra content under the lead (actions, search…). */

@@ -1,5 +1,7 @@
 /* Runs before the first paint (a file, not inline, for the CSP).
  *
+ * 0. js — scripts are running, so content may start hidden and animate in.
+ *
  * 1. hero-3d — set when the device is expected to run the live 3D hero (motion allowed, WebGL
  *    present, not a low-end or data-saving device). The hero then starts dark instead of showing
  *    the photograph and swapping it out; the photograph returns only if the 3D cannot run
@@ -14,6 +16,14 @@
  */
 (function () {
   var root = document.documentElement;
+
+  // 0. Content that animates in starts hidden only while this class is present (see the end of fx.css).
+  //    Without scripts it is never set; and if the page's own script has not started after a few
+  //    seconds (blocked, or failed to load), it is taken away again so nothing stays invisible.
+  root.classList.add('js');
+  setTimeout(function () {
+    if (!root.hasAttribute('data-app')) root.classList.remove('js');
+  }, 8000);
   var still = false;
   try {
     still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

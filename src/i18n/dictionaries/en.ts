@@ -32,6 +32,8 @@ export const en = {
     writeTelegram: 'Write in Telegram',
     telegramChannel: 'Telegram channel',
     phone: 'Phone',
+    phoneSales: 'Sales',
+    phoneJobs: 'Vacancies',
     email: 'Email',
     address: 'Address',
     delivery: 'Delivery',
@@ -50,6 +52,7 @@ export const en = {
     industries: 'Industries',
     contacts: 'Contacts',
     quote: 'Request a Quote',
+    vacancies: 'Vacancies',
   },
 
   company: {
@@ -125,20 +128,20 @@ export const en = {
       short: 'Seamless steel pipe from 16 to 530 mm — the core of our range.',
       lead: 'Steel pipe is the core of our business. We have been supplying it in Uzbekistan for seven years.',
       body: [
-        'Our current price list covers seamless pipe to GOST 8732-78 in steel grade 20: cold-drawn sizes from 16 to 51 mm and hot-rolled sizes from 57 to 530 mm outside diameter.',
-        'Use the selector below to check every listed size, its theoretical weight and the length per tonne — then send the size you need with your request. Other pipe types and sizes can be discussed on request.',
+        'Our current price list covers seamless pipe in steel grade 20: cold-drawn sizes from 16 to 51 mm and hot-rolled sizes from 57 to 530 mm outside diameter, to GOST 8734-75 and GOST 8732-78.',
+        'Use the selector below to check every listed size, its theoretical weight and the length per tonne — then send the size you need with your request. The price list also covers stainless seamless pipe in AISI 304 and AISI 321; other pipe types and sizes can be discussed on request.',
       ],
-      keywords: 'pipe pipes tube seamless round gost 8732 steel 20',
+      keywords: 'pipe pipes tube seamless round gost 8732 gost 8734 steel 20 stainless aisi 304 321',
     },
     'steel-elbows': {
       name: 'Steel Elbows',
-      short: 'Pipe elbows for changing the direction of a pipeline.',
+      short: 'Seamless 90° steel elbows, from 25 to 325 mm outside diameter.',
       lead: 'Elbows change the direction of a pipeline and are welded into the line together with the pipe.',
       body: [
-        'Steel elbows (bends) are one of the most frequently ordered pipeline components, alongside pipe, flanges and valves — so they can be requested together with the rest of your pipeline.',
-        'Tell us the bend angle, nominal diameter, wall thickness and the standard you work to, and our team will confirm what can be supplied.',
+        'Our price list covers seamless 90° elbows in steel grade 20, in sizes from 25 × 3 to 325 × 10 mm (outside diameter × wall). Elbows are among the most frequently ordered pipeline components, so they can be requested together with pipe, flanges and valves.',
+        'Choose a size from the list below, or tell us the bend angle, outside diameter, wall thickness and the standard you work to, and our team will confirm what can be supplied.',
       ],
-      keywords: 'elbow elbows bend bends fitting 90 45 degree',
+      keywords: 'elbow elbows bend bends fitting seamless tee 90 45 degree',
     },
     'steel-flanges': {
       name: 'Steel Flanges',
@@ -205,10 +208,10 @@ export const en = {
       short: 'Steel sheet for structures, fabrication and cladding.',
       lead: 'Steel sheet is used in metal structures, fabrication, cladding, tanks and repair work.',
       body: [
-        'Sheet is ordered by thickness and size, in hot-rolled or cold-rolled form depending on the job.',
+        'Sheet is ordered by thickness and size, in hot-rolled or cold-rolled form depending on the job. Our price list also covers stainless sheet in AISI 321, from 1 to 20 mm thick.',
         'Specify the thickness, sheet size, steel grade and rolling type, and we will confirm what can be supplied.',
       ],
-      keywords: 'sheet sheets plate steel plate hot-rolled cold-rolled',
+      keywords: 'sheet sheets plate steel plate hot-rolled cold-rolled stainless aisi 321',
     },
   },
 
@@ -368,9 +371,43 @@ export const en = {
       grade: 'Steel grade',
       gradeValue: '20',
       standard: 'Standard',
-      standardValue: 'GOST 8732-78',
+      standardValue: 'GOST 8734-75 · GOST 8732-78',
       range: 'Outside diameter',
       rangeValue: '16–530 mm',
+    },
+    tables: {
+      heading: {
+        'steel-pipes': 'Stainless seamless pipe.',
+        'steel-elbows': 'Elbow sizes in our price list.',
+        'steel-sheets': 'Stainless sheet in our price list.',
+      },
+      text: 'Choose a size to start a quote request with it. Prices and availability are confirmed on request.',
+      note: 'Price list valid from {date}.',
+      elbows90: {
+        title: 'Seamless steel elbows, 90°',
+        meta: 'Steel 20 · outside diameter × wall, mm',
+        product: 'Seamless elbow 90° {size} mm',
+        spec: 'steel 20',
+        extra: 'The same price list also includes a tee, 108 × 14 mm.',
+      },
+      stainless304: {
+        title: 'Stainless seamless pipe, AISI 304',
+        meta: 'Outside diameter × wall, mm',
+        product: 'Stainless seamless pipe {size} mm',
+        spec: 'AISI 304',
+      },
+      stainless321: {
+        title: 'Stainless seamless pipe, AISI 321',
+        meta: 'Outside diameter × wall, mm',
+        product: 'Stainless seamless pipe {size} mm',
+        spec: 'AISI 321',
+      },
+      stainlessSheet321: {
+        title: 'Stainless sheet, AISI 321',
+        meta: 'Thickness × width × length, mm',
+        product: 'Stainless sheet {size} mm',
+        spec: 'AISI 321',
+      },
     },
     selectorTitle: 'Pick a size. Know the weight.',
     selectorText: 'Every seamless size from our price list, drawn to proportion — with theoretical weight per metre and a tonnes-to-metres converter.',
@@ -404,10 +441,10 @@ export const en = {
     telegram: 'Request in Telegram',
     inquiry: 'Add to a quote request',
     note: 'Theoretical weight at a steel density of 7.85 g/cm³; actual weight varies within GOST tolerances. Sizes from the price list valid from {date}.',
-    standard: 'GOST 8732-78 · Steel 20',
-    telegramMessage: 'Hello! I am interested in seamless steel pipe {size} mm, GOST 8732-78, steel 20.{qty} Please let me know availability and price.',
+    standard: 'GOST {standard} · Steel 20',
+    telegramMessage: 'Hello! I am interested in seamless steel pipe {size} mm, GOST {standard}, steel 20.{qty} Please let me know availability and price.',
     productName: 'Seamless pipe {size} mm',
-    spec: 'GOST 8732-78, steel 20',
+    spec: 'GOST {standard}, steel 20',
     qty: ' Quantity: {value}.',
     qtyTonnes: '{t} t (≈ {m} m)',
     qtyMetres: '{m} m (≈ {t} t)',
@@ -538,6 +575,21 @@ export const en = {
     formText: 'Tell us what you need. The more detail you include, the more precise our offer will be.',
   },
 
+  vacancies: {
+    seo: {
+      title: 'Vacancies',
+      description: 'Work at TITAN METALLS, a metal trading and supply company in Tashkent. Call {phone} to find out about open positions and terms of work.',
+    },
+    title: 'Vacancies',
+    lead: 'Want to work at TITAN METALLS? Call us to find out about open positions and terms of work.',
+    phoneLabel: 'Phone for job enquiries',
+    callText: 'Call this number to find out which positions are open, what the work involves and what the terms are.',
+    call: 'Call about a job',
+    askTitle: 'What you can ask about',
+    ask: ['Which positions are open now', 'What the work involves', 'Schedule and terms of work', 'How to apply'],
+    ordersNote: 'This number is for job enquiries only. For orders and prices, call {phone} or see our contacts.',
+  },
+
   quote: {
     seo: {
       title: 'Request a quote',
@@ -635,7 +687,7 @@ export const en = {
       range: 'outside diameters of seamless pipe, mm',
     },
     chart: {
-      eyebrow: 'Seamless pipe · GOST 8732-78 · steel 20',
+      eyebrow: 'Seamless pipe · GOST 8734-75 / 8732-78 · steel 20',
       title: 'Every size in the price list, on one chart.',
       text: 'Each point is a pipe we supply: outside diameter across, wall thickness up. The larger the point, the heavier a metre. Point at one to see its weight — click to open it in the pipe selector.',
       xAxis: 'Outside diameter, mm (log scale)',

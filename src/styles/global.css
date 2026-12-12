@@ -15,7 +15,7 @@
   /* Derived tones (text and rules need more contrast than the raw palette gives) */
   --accent-ink: var(--ink-faint);
   --ink-soft: #565c60;
-  --ink-faint: #6f7477;
+  --ink-faint: #686d70;
   --danger: #b0401a;
 
   --font-sans: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -799,3 +799,33 @@ a:hover .text-link .icon { transform: translateX(5px); }
   }
   .process::before { transform: none !important; }
 }
+
+/* ---- Touch screens: small links get a larger tap area without moving anything ---- */
+@media (pointer: coarse) {
+  .text-link { padding-top: 0.5rem; margin-top: -0.5rem; }
+  .crumbs a { display: inline-block; padding-block: 0.45rem; margin-block: -0.45rem; }
+  .footer__social a { padding-block: 0.3rem; margin-block: -0.3rem; }
+  .footer__col ul:not(.footer__social):not(.phones) a { display: inline-block; padding-block: 0.3rem; margin-block: -0.3rem; }
+  .product-hero__meta a { position: relative; }
+  .product-hero__meta a::after { content: ''; position: absolute; inset: -0.7rem -0.25rem; }
+  .footer__lang .lang__btn { padding-inline: 0.35rem; }
+  .footer__lang .lang__btn + .lang__btn { margin-left: calc(1.5em - 0.5rem); }
+  .footer__lang .lang__btn + .lang__btn::before { left: calc(-1em + 0.25rem); }
+  .footer__lang .lang__btn::after { left: 0.35rem; right: 0.35rem; }
+}
+
+/* Long hints in narrow fields end in an ellipsis instead of being cut mid-letter. */
+input { text-overflow: ellipsis; }
+
+/* ---- Phone numbers: sales and job enquiries, always shown together (PhoneNumbers.tsx) ---- */
+.phones { display: grid; gap: 0.45rem; }
+.phones__item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.75rem; }
+.phones__label { font-size: 0.8125rem; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+.contact__phones { gap: 0.9rem; }
+.contact__phones .phones__label { font-size: 0.875rem; }
+.quote-aside__phones { margin-top: 1.25rem; gap: 0.6rem; }
+.quote-aside__phones .quote-aside__phone { display: inline; margin-top: 0; }
+.cta__direct { flex-direction: column; align-items: flex-start; }
+.cta__phones { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; }
+.cta__phones .phones__label { font-size: 0.75rem; }
+.menu__phones { gap: 0.3rem; }

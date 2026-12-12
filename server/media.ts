@@ -42,7 +42,7 @@ export function variantName(fileKey: string, width: number): string {
 export class UploadError extends Error {}
 
 /** Validates an upload by content (not by file name) and renders WebP renditions. */
-async function render(buffer: Buffer, declaredType: string) {
+async function render(buffer: Buffer) {
   if (buffer.length === 0) throw new UploadError('The file is empty.');
   if (buffer.length > MAX_UPLOAD_BYTES) throw new UploadError('The file is larger than 15 MB.');
   let info: Metadata;
@@ -52,7 +52,8 @@ async function render(buffer: Buffer, declaredType: string) {
     throw new UploadError('This file is not a readable image.');
   }
   const formatToMime: Record<string, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heif: 'image/avif' };
-  const mime = formatToMime[info.format ?? ''] ?? declaredType;
+  // The type comes from the file's contents alone; what the upload calls itself is ignored.
+  const mime = formatToMime[info.format ?? ''] ?? '';
   if (!ALLOWED_UPLOAD_TYPES.includes(mime)) throw new UploadError('Use a JPEG, PNG, WebP or AVIF image.');
   const rotated = sharp(buffer).rotate(); // apply EXIF orientation
   const swapped = (info.orientation ?? 1) >= 5;
@@ -71,7 +72,7 @@ async function render(buffer: Buffer, declaredType: string) {
 
 export async function createMedia(file: File, userId: number | null, alt?: Partial<Record<Lang, string>>, sourceUrl?: string) {
   const buffer = Buffer.from(await file.arrayBuffer());
-  const r = await render(buffer, file.type);
+  const r = await render(buffer);
   const name = (file.name || 'image').replace(/[^\w.\- ]+/g, '').slice(0, 120) || 'image';
   return tx(() => {
     const { lastId } = run(
@@ -97,7 +98,7 @@ export async function replaceMedia(id: number, file: File): Promise<void> {
   const old = get<MediaRow>('SELECT * FROM media WHERE id = ?', id);
   if (!old) throw new UploadError('Media not found.');
   const buffer = Buffer.from(await file.arrayBuffer());
-  const r = await render(buffer, file.type);
+  const r = await render(buffer);
   run(
     'UPDATE media SET filename = ?, mime = ?, bytes = ?, width = ?, height = ?, file_key = ?, variants = ?, updated_at = ? WHERE id = ?',
     (file.name || old.filename).replace(/[^\w.\- ]+/g, '').slice(0, 120),
@@ -115,30 +116,6 @@ export async function replaceMedia(id: number, file: File): Promise<void> {
 
 export function deleteMediaFiles(row: MediaRow): void {
   for (const w of row.variants.split(',')) deleteObject(variantName(row.file_key, Number(w)));
-}
-
-/** Seed helper: registers already-rendered WebP files (one per width) as a media item. */
-export function importRendered(files: { width: number; path: string }[], filename: string, size: { width: number; height: number }, alt: Partial<Record<Lang, string>>, sourceUrl?: string): number {
-  const fileKey = `s${crypto.randomBytes(5).toString('hex')}`;
-  let bytes = 0;
-  for (const f of files) {
-    const data = fs.readFileSync(f.path);
-    bytes = Math.max(bytes, data.length);
-    putObject(variantName(fileKey, f.width), data);
-  }
-  const { lastId } = run(
-    'INSERT INTO media (filename, mime, bytes, width, height, file_key, variants, source_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    filename,
-    'image/webp',
-    bytes,
-    size.width,
-    size.height,
-    fileKey,
-    files.map((f) => f.width).sort((a, b) => a - b).join(','),
-    sourceUrl ?? null,
-  );
-  for (const lang of LANGS) run('INSERT INTO media_translations (media_id, lang, alt) VALUES (?, ?, ?)', lastId, lang, alt[lang] ?? '');
-  return lastId;
 }
 
 /** Builds lookup of every media item as a public reference, per language. */

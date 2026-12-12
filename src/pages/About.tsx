@@ -2,7 +2,8 @@ import { TextLink } from '../components/ui/Button';
 import { CtaBand } from '../components/ui/CtaBand';
 import { LocalLink } from '../components/ui/LocalLink';
 import { PageHero } from '../components/ui/PageHero';
-import { Photo } from '../components/ui/Photo';
+import { PhoneNumbers } from '../components/ui/PhoneNumbers';
+import { imageUrl, Photo } from '../components/ui/Photo';
 import { ProfileGlyph } from '../components/ui/ProfileGlyph';
 import { Reveal } from '../components/ui/Reveal';
 import { CATEGORIES, GROUPS } from '../data/catalog';
@@ -14,7 +15,7 @@ import { pad } from '../lib/cx';
 export default function About() {
   const { t } = useI18n();
   const a = t.about;
-  useSeo({ title: a.seo.title, description: a.seo.description, image: '/images/about-hero-1600.webp' });
+  useSeo({ title: a.seo.title, description: a.seo.description, image: imageUrl('about-hero', 1600) });
 
   return (
     <>
@@ -138,7 +139,7 @@ export default function About() {
             <div>
               <dt>{t.common.phone}</dt>
               <dd>
-                <a href={SITE.phone.href}>{SITE.phone.display}</a>
+                <PhoneNumbers />
               </dd>
             </div>
           </dl>

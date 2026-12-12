@@ -81,8 +81,9 @@ export type Parsed =
 /**
  * Validates a submitted request with the same rules as the form. The browser's checks are a
  * convenience; these are the real ones. A filled honeypot field (`website`) marks a bot.
+ * `extraCategories` are categories added through the admin panel, beyond the built-in catalogue.
  */
-export function parseQuote(body: unknown): Parsed {
+export function parseQuote(body: unknown, extraCategories: readonly string[] = []): Parsed {
   const data = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   if (clean(data.website, 200)) return { kind: 'bot' };
 
@@ -112,7 +113,7 @@ export function parseQuote(body: unknown): Parsed {
   };
 
   const fields: string[] = [];
-  if (!lines.length || lines.some((l) => !SLUGS.has(l.category))) fields.push('category');
+  if (!lines.length || lines.some((l) => !SLUGS.has(l.category) && !extraCategories.includes(l.category))) fields.push('category');
   if (quote.fullName.length < 2) fields.push('fullName');
   const digits = quote.phone.replace(/\D/g, '');
   if (!PHONE_RE.test(quote.phone) || digits.length < 9 || digits.length > 15) fields.push('phone');
@@ -173,7 +174,7 @@ export const LABELS = {
     units: { t: 't', m: 'm', pcs: 'dona' },
     start: 'TITAN METALLS sayti boti. Sayt orqali yuborilgan sörovlar şu yerga keladi.',
     linked: 'Bu çat ulangan: yangi sörovlar şu yerga keladi.',
-    notLinked: 'Bu çat hali ulanmagan. Sörovlarni olish uçun sayt administratoriga ushbu çat ID raqamini bering:',
+    notLinked: 'Bu çat hali ulanmagan. Sörovlarni oliş uçun sayt administratoriga uşbu çat ID raqamini bering:',
   },
 } as const;
 
@@ -182,7 +183,24 @@ const LANG_NAMES: Record<Lang, string> = { en: 'English', ru: 'Русский', 
 /** Escapes text for Telegram's HTML parse mode. */
 export const esc = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** True for the bot commands that get a reply: /start and /id. */
+export const isStartCommand = (text?: string) => Boolean(text?.startsWith('/start') || text?.startsWith('/id'));
+
+/** Reply to /start: connected chats are told they receive requests; any other chat gets its chat ID. */
+export function startReply(lang: Lang, chatId: string, linked: boolean): string {
+  const L = LABELS[lang];
+  return `<b>${esc(L.start)}</b>\n\n${linked ? esc(L.linked) : `${esc(L.notLinked)}\n<code>${chatId}</code>`}`;
+}
+
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
 function tashkentTime(at: Date, lang: Lang): string {
+  // Browsers and the Cloudflare runtime carry no Uzbek month names and print "M12", so Uzbek is written out here.
+  if (lang === 'uz') {
+    const local = new Date(at.getTime() + 5 * 3600_000); // Tashkent, UTC+5, no daylight saving
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${local.getUTCDate()}-${UZ_MONTHS[local.getUTCMonth()]}, ${p(local.getUTCHours())}:${p(local.getUTCMinutes())}`;
+  }
   return new Intl.DateTimeFormat(DICTIONARIES[lang].meta.locale, {
     timeZone: 'Asia/Tashkent',
     day: 'numeric',

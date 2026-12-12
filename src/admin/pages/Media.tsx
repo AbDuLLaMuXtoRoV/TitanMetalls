@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LANGS, type Lang } from '../../../shared/types';
 import { ApiError, del, errorMessage, get, put, upload } from '../api';
 import { useAuth } from '../auth';
+import { useT } from '../i18n';
 import { Icon } from '../icons';
 import { ACCEPT, DropZone, formatBytes, reloadMedia, thumbOf, uploadFiles, useMediaLibrary, type MediaItem } from '../media';
 import { Button, Empty, formatDateTime, LANG_LABELS, LoadError, Modal, PageHeader, Skeleton, TextField, useFeedback } from '../ui';
@@ -17,6 +18,7 @@ function hostOf(url: string): string {
 type Use = { type: string; label: string; where: 'draft' | 'published' };
 
 export default function Media() {
+  const { t } = useT();
   const { items, error, reload } = useMediaLibrary();
   const { can } = useAuth();
   const { toast } = useFeedback();
@@ -35,8 +37,8 @@ export default function Media() {
   return (
     <div className="a-page a-page--wide">
       <PageHeader
-        title="Media library"
-        description="Every image used on the website. Web-optimised sizes are generated on upload; replacing a file updates it everywhere it is used."
+        title={t('Media library')}
+        description={t('Every image used on the website. Web-optimised sizes are generated on upload; replacing a file updates it everywhere it is used.')}
       />
 
       {can('media.write') && (
@@ -53,14 +55,14 @@ export default function Media() {
       )}
 
       <div className="a-toolbar">
-        <input className="a-input" type="search" placeholder="Search by file name or alt text" aria-label="Search images" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="a-input a-select" aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value as '' | 'noalt')}>
-          <option value="">All images</option>
-          <option value="noalt">Missing alt text ({missingAlt})</option>
+        <input className="a-input" type="search" placeholder={t('Search by file name or alt text')} aria-label={t('Search images')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="a-input a-select" aria-label={t('Filter')} value={filter} onChange={(e) => setFilter(e.target.value as '' | 'noalt')}>
+          <option value="">{t('All images')}</option>
+          <option value="noalt">{t('Missing alt text ({n})', { n: missingAlt })}</option>
         </select>
         {items && (
           <span className="a-toolbar__count">
-            {list.length} of {items.length}
+            {t('{n} of {total}', { n: list.length, total: items.length })}
           </span>
         )}
       </div>
@@ -77,8 +79,8 @@ export default function Media() {
         <div className="a-panel">
           <Empty
             icon="media"
-            title={items.length ? 'No images match' : 'No images yet'}
-            text={items.length ? 'Try another search or filter.' : 'Upload photographs to use them on products, pages and articles.'}
+            title={items.length ? t('No images match') : t('No images yet')}
+            text={items.length ? t('Try another search or filter.') : t('Upload photographs to use them on products, pages and articles.')}
           />
         </div>
       ) : (
@@ -92,7 +94,7 @@ export default function Media() {
                   <small>
                     {m.width} × {m.height} · {formatBytes(m.bytes)}
                   </small>
-                  {!m.alt.en && <small className="a-mediacard__noalt">No alt text</small>}
+                  {!m.alt.en && <small className="a-mediacard__noalt">{t('No alt text')}</small>}
                 </span>
               </button>
             </li>
@@ -106,6 +108,7 @@ export default function Media() {
 }
 
 function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () => void }) {
+  const { t } = useT();
   const { can, user } = useAuth();
   const { toast, confirm } = useFeedback();
   const [alt, setAlt] = useState<Record<Lang, string>>({ en: '', ru: '', uz: '' });
@@ -140,7 +143,7 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
     try {
       await put(`/admin/media/${item.id}`, { alt });
       await reloadMedia();
-      toast('success', 'Alt text saved. It is used on the website straight away.');
+      toast('success', t('Alt text saved. It is used on the website straight away.'));
     } catch (e) {
       toast('error', errorMessage(e));
     } finally {
@@ -150,9 +153,9 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
 
   const replace = async (file: File) => {
     const ok = await confirm({
-      title: 'Replace this image?',
-      message: 'The new file is used everywhere this image appears, including on the live website. The old file is removed.',
-      confirmLabel: 'Replace image',
+      title: t('Replace this image?'),
+      message: t('The new file is used everywhere this image appears, including on the live website. The old file is removed.'),
+      confirmLabel: t('Replace image'),
     });
     if (!ok) return;
     setBusy('replace');
@@ -161,7 +164,7 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
     try {
       await upload(`/admin/media/${item.id}/replace`, form);
       await reloadMedia();
-      toast('success', 'Image replaced.');
+      toast('success', t('Image replaced.'));
     } catch (e) {
       toast('error', errorMessage(e));
     } finally {
@@ -172,9 +175,9 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
   const remove = async () => {
     if (uses && uses.length) return;
     const ok = await confirm({
-      title: 'Delete this image?',
-      message: 'It is not used anywhere. The file and all its generated sizes are deleted permanently.',
-      confirmLabel: 'Delete image',
+      title: t('Delete this image?'),
+      message: t('It is not used anywhere. The file and all its generated sizes are deleted permanently.'),
+      confirmLabel: t('Delete image'),
       danger: true,
     });
     if (!ok) return;
@@ -182,7 +185,7 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
     try {
       await del(`/admin/media/${item.id}`);
       await reloadMedia();
-      toast('success', 'Image deleted.');
+      toast('success', t('Image deleted.'));
       onClose();
     } catch (e) {
       if (e instanceof ApiError && Array.isArray(e.data.uses)) setUses(e.data.uses as Use[]);
@@ -201,14 +204,14 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
       footer={
         writable ? (
           <>
-            <Button variant="danger" icon="trash" loading={busy === 'delete'} disabled={!uses || uses.length > 0} onClick={() => void remove()} title={uses?.length ? 'In use — remove it from those places first' : undefined} style={{ marginRight: 'auto' }}>
-              Delete
+            <Button variant="danger" icon="trash" loading={busy === 'delete'} disabled={!uses || uses.length > 0} onClick={() => void remove()} title={uses?.length ? t('In use — remove it from those places first') : undefined} style={{ marginRight: 'auto' }}>
+              {t('Delete')}
             </Button>
             <Button icon="upload" loading={busy === 'replace'} onClick={() => fileInput.current?.click()}>
-              Replace file
+              {t('Replace file')}
             </Button>
             <Button variant="primary" loading={busy === 'alt'} disabled={!altChanged} onClick={() => void saveAlt()}>
-              Save alt text
+              {t('Save alt text')}
             </Button>
           </>
         ) : undefined
@@ -218,23 +221,23 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
         <div className="a-stack">
           {item.ref && <img src={item.ref.src} srcSet={item.ref.srcSet} sizes="420px" alt={item.alt.en} />}
           <dl>
-            <dt>Original</dt>
+            <dt>{t('Original')}</dt>
             <dd>
               {item.width} × {item.height} · {formatBytes(item.bytes)} · {item.mime.replace('image/', '').toUpperCase()}
             </dd>
-            <dt>Web sizes</dt>
+            <dt>{t('Web sizes')}</dt>
             <dd className="a-num">{sizes.length ? sizes.join(', ') : '—'}</dd>
-            <dt>Uploaded</dt>
+            <dt>{t('Uploaded')}</dt>
             <dd>{formatDateTime(item.created_at)}</dd>
             {item.updated_at !== item.created_at && (
               <>
-                <dt>Updated</dt>
+                <dt>{t('Updated')}</dt>
                 <dd>{formatDateTime(item.updated_at)}</dd>
               </>
             )}
             {item.source_url && (
               <>
-                <dt>Source</dt>
+                <dt>{t('Source')}</dt>
                 <dd>
                   <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="a-link">
                     {hostOf(item.source_url)}
@@ -245,11 +248,11 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
           </dl>
         </div>
         <div className="a-stack">
-          <p className="a-field__hint">Alt text describes the image for screen readers and search engines. Leave it empty only for decorative images.</p>
+          <p className="a-field__hint">{t('Alt text describes the image for screen readers and search engines. Leave it empty only for decorative images.')}</p>
           {LANGS.map((l) => (
             <TextField
               key={l}
-              label={`Alt text — ${LANG_LABELS[l]}`}
+              label={t('Alt text — {language}', { language: LANG_LABELS[l] })}
               value={alt[l]}
               maxLength={300}
               readOnly={!writable}
@@ -261,32 +264,33 @@ function MediaDetail({ item, onClose }: { item: MediaItem | null; onClose: () =>
           ))}
           <div>
             <p className="a-field__label" style={{ marginBottom: '0.4rem' }}>
-              Where it is used
+              {t('Where it is used')}
             </p>
             {uses === null ? (
-              <p className="a-muted">Checking…</p>
+              <p className="a-muted">{t('Checking…')}</p>
             ) : uses.length === 0 ? (
-              <p className="a-muted">Not used anywhere — safe to delete.</p>
+              <p className="a-muted">{t('Not used anywhere — safe to delete.')}</p>
             ) : (
               <ul className="a-uses">
                 {uses.map((u, i) => (
                   <li key={i}>
                     <span>
-                      {u.type}
-                      {u.label && ` · ${u.label}`}
+                      {t(u.type)}
+                      {/* A photograph slot is named by the interface; a product by its own (user-entered) name. */}
+                      {u.label && ` · ${u.type === 'Photograph' ? t(u.label) : u.label}`}
                     </span>
-                    <span className={`a-badge a-badge--${u.where === 'published' ? 'published' : 'draft'}`}>{u.where === 'published' ? 'Live' : 'Draft'}</span>
+                    <span className={`a-badge a-badge--${u.where === 'published' ? 'published' : 'draft'}`}>{u.where === 'published' ? t('Live') : t('Draft')}</span>
                   </li>
                 ))}
               </ul>
             )}
             {uses && uses.length > 0 && writable && (
               <p className="a-notice" style={{ marginTop: '0.6rem' }}>
-                <Icon name="lock" size={15} /> Images in use cannot be deleted. Replace the file, or remove it from these places first.
+                <Icon name="lock" size={15} /> {t('Images in use cannot be deleted. Replace the file, or remove it from these places first.')}
               </p>
             )}
           </div>
-          {!writable && user && <p className="a-readonly"><Icon name="lock" size={15} /> Read-only for your role</p>}
+          {!writable && user && <p className="a-readonly"><Icon name="lock" size={15} /> {t('Read-only for your role')}</p>}
         </div>
       </div>
       <input

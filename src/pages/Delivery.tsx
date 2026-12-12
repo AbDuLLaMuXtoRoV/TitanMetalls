@@ -1,7 +1,7 @@
 import { CtaBand } from '../components/ui/CtaBand';
 import { PlusIcon } from '../components/ui/Icons';
 import { PageHero } from '../components/ui/PageHero';
-import { Photo } from '../components/ui/Photo';
+import { imageUrl, Photo } from '../components/ui/Photo';
 import { Reveal } from '../components/ui/Reveal';
 import { UzMap } from '../components/UzMap';
 import { useSeo } from '../hooks/useSeo';
@@ -11,7 +11,7 @@ import { ProcessSteps } from './Home';
 export default function Delivery() {
   const { t } = useI18n();
   const d = t.delivery;
-  useSeo({ title: d.seo.title, description: d.seo.description, image: '/images/delivery-hero-1600.webp' });
+  useSeo({ title: d.seo.title, description: d.seo.description, image: imageUrl('delivery-hero', 1600) });
 
   return (
     <>

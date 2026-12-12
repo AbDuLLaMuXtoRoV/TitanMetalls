@@ -3,6 +3,7 @@ import { SITE } from '../../data/site';
 import { useI18n } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { ButtonAnchor, ButtonLink } from './Button';
+import { PhoneNumbers } from './PhoneNumbers';
 import { Reveal } from './Reveal';
 
 interface CtaBandProps {
@@ -38,12 +39,12 @@ export function CtaBand({ title, text, quoteTo = '/quote', quoteLabel, theme = '
               {t.common.callUs}
             </ButtonAnchor>
           </div>
-          <p className="cta__direct">
-            <a href={SITE.phone.href}>{SITE.phone.display}</a>
+          <div className="cta__direct">
+            <PhoneNumbers className="cta__phones" />
             <a href={SITE.telegram.href} target="_blank" rel="noopener noreferrer">
               Telegram {SITE.telegram.handle}
             </a>
-          </p>
+          </div>
         </Reveal>
       </div>
     </section>

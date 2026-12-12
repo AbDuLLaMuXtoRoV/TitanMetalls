@@ -6,6 +6,9 @@ import { canAnimate, clamp, finePointer, lerp, scrollState } from '../../lib/mot
 /** Photographs that drift slower than the page as it scrolls. */
 const PARALLAX = '.page-hero__media img, .why__photo img, .ccard--feature .ccard__photo img, .ccard--wide .ccard__photo img, .product-hero__media img, .about-hero img';
 
+/** Parts of a page whose decoration animates without end: the rings, the pulses, the grain, the drifting grid. */
+const ENDLESS = '.cta__rings, .schart, .uzmap, .hero__grain, .hero__scroll, .page-hero--plain';
+
 /**
  * Site-wide motion layer, mounted once in the layout:
  * smooth scrolling, a reading-progress bar, magnetic buttons,
@@ -50,6 +53,25 @@ export function Fx() {
       parallaxRef.current = canAnimate() ? Array.from(document.querySelectorAll<HTMLElement>(PARALLAX)) : [];
     });
     return () => cancelAnimationFrame(frame);
+  }, [pathname]);
+
+  // Endless decoration is paused while it is off screen (.is-offscreen in fx.css): left running,
+  // it keeps the browser recalculating styles on every frame of every page.
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.target.classList.toggle('is-offscreen', !entry.isIntersecting);
+      },
+      { rootMargin: '200px 0px' },
+    );
+    const frame = requestAnimationFrame(() => {
+      document.querySelectorAll(ENDLESS).forEach((el) => observer.observe(el));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [pathname]);
 
   // One animation loop for scroll-driven effects; pointer effects on fine pointers.

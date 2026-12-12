@@ -50,11 +50,36 @@ export function passwordProblem(password: string): string | null {
 
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
 
-export function clientIp(c: Context): string {
-  const forwarded = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
-  if (forwarded) return forwarded;
+/** Loopback and private-network addresses: a connection from one of these comes from a proxy on this host or network. */
+export function isLocalAddress(address: string): boolean {
+  const ip = address.replace(/^::ffff:/, '');
+  return (
+    ip === '::1' ||
+    /^127\./.test(ip) ||
+    /^10\./.test(ip) ||
+    /^192\.168\./.test(ip) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
+    /^f[cd][0-9a-f]{2}:/i.test(ip)
+  );
+}
+
+/** The address the connection itself comes from: the visitor, or the proxy in front of this server. */
+export function socketAddress(c: Context): string {
   const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
   return incoming?.socket?.remoteAddress ?? 'unknown';
+}
+
+/**
+ * The visitor's address, used as the key for rate limits.
+ * Forwarding headers are believed only when the connection itself comes from a local proxy (a tunnel
+ * or nginx on this host): a visitor connecting directly could put anything in them and step around
+ * the limits. From X-Forwarded-For the last entry counts, the one the nearest proxy added.
+ */
+export function clientIp(c: Context): string {
+  const socket = socketAddress(c);
+  if (!isLocalAddress(socket)) return socket;
+  const forwarded = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || c.req.header('cf-connecting-ip')?.trim();
+  return forwarded || socket;
 }
 
 function isHttps(c: Context): boolean {
@@ -87,6 +112,12 @@ export function endSession(c: Context): void {
   const token = getCookie(c, COOKIE);
   if (token) run('DELETE FROM sessions WHERE id = ?', sha256(token));
   deleteCookie(c, COOKIE, { path: '/' });
+}
+
+/** Signs the user out everywhere except the browser making this request (after a password change). */
+export function endOtherSessions(c: Context, userId: number): void {
+  const token = getCookie(c, COOKIE);
+  run('DELETE FROM sessions WHERE user_id = ? AND id != ?', userId, token ? sha256(token) : '');
 }
 
 export function sessionUser(c: Context): SessionUser | null {

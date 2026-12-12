@@ -10,7 +10,7 @@
  * Pages Function). Only chats listed in TELEGRAM_CHAT_IDS ever receive requests; anyone else who
  * opens the bot gets a short reply with their chat ID, so a new recipient can be added easily.
  */
-import { esc, LABELS, telegramCall, telegramConfig } from '../shared/quote.ts';
+import { isStartCommand, startReply, telegramCall, telegramConfig } from '../shared/quote.ts';
 
 export const config = () => telegramConfig(process.env);
 
@@ -46,18 +46,22 @@ export function startTelegramListener(): void {
       for (const update of updates) {
         offset = update.update_id + 1;
         const msg = update.message;
-        if (!msg?.text?.startsWith('/start') && !msg?.text?.startsWith('/id')) continue;
-        const { lang } = config();
-        const L = LABELS[lang];
+        if (!msg || !isStartCommand(msg.text)) continue;
         const id = String(msg.chat.id);
         const linked = chatIds.includes(id);
-        const text = `<b>${esc(L.start)}</b>\n\n${linked ? esc(L.linked) : `${esc(L.notLinked)}\n<code>${id}</code>`}`;
+        const text = startReply(config().lang, id, linked);
         if (!linked) console.log(`[telegram] chat ${id} (${msg.chat.title ?? msg.chat.first_name ?? msg.chat.type}) opened the bot — not in TELEGRAM_CHAT_IDS.`);
         await telegramCall(token, 'sendMessage', { chat_id: id, text, parse_mode: 'HTML' }).catch((e: Error) =>
           console.error(`[telegram] ${e.message}`),
         );
       }
     } catch (error) {
+      // The hosted site answers the bot through its webhook (functions/api/telegram/webhook.ts);
+      // Telegram refuses polling while that is set, so the local server leaves /start to it.
+      if (/webhook is active/i.test((error as Error).message)) {
+        console.log('[telegram] the bot is answered by the hosted site (webhook) — not polling here.');
+        return;
+      }
       // 409: another process is polling the same bot; back off and retry. Network errors likewise.
       delay = Math.min(delay ? delay * 2 : 5_000, 60_000);
       console.error(`[telegram] polling: ${(error as Error).message} — retrying in ${delay / 1000}s`);

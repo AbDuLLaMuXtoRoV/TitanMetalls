@@ -6,18 +6,46 @@ import { useI18n } from '../../i18n';
 import { cx } from '../../lib/cx';
 import { DEFAULT_PIPE, formatNumber, formatSize, insideDiameter, kgPerMetre, metresPerTonne, pipeSizes, type PipeSize } from '../../lib/pipe';
 
-const W = 1000;
-const H = 560;
-const M = { l: 58, r: 26, t: 48, b: 58 };
 const D_MIN = 13;
 const D_MAX = 620;
 const S_MAX = 14;
 const X_TICKS = [16, 25, 40, 57, 89, 133, 219, 325, 530];
 const Y_TICKS = [0, 2, 4, 6, 8, 10, 12, 14];
 
-const x = (d: number) => M.l + ((Math.log(d) - Math.log(D_MIN)) / (Math.log(D_MAX) - Math.log(D_MIN))) * (W - M.l - M.r);
-const y = (s: number) => H - M.b - (s / S_MAX) * (H - M.t - M.b);
-const radius = (size: PipeSize) => 3.6 + Math.sqrt(kgPerMetre(size)) * 1.45;
+/**
+ * Two drawings of the same chart. Wide is for tablets and desktops. Compact is drawn close to
+ * 1:1 on a phone, so the whole range fits the screen with readable labels instead of scrolling
+ * sideways.
+ */
+const GEOMETRY = {
+  wide: { W: 1000, H: 560, M: { l: 58, r: 26, t: 48, b: 58 }, dot: [3.6, 1.45], xTag: 60, yTag: 44, hit: 70 },
+  compact: { W: 360, H: 420, M: { l: 34, r: 12, t: 64, b: 52 }, dot: [2.2, 0.62], xTag: 40, yTag: 30, hit: 36 },
+} as const;
+type Geometry = (typeof GEOMETRY)[keyof typeof GEOMETRY];
+
+function scales(g: Geometry) {
+  const { W, H, M } = g;
+  return {
+    x: (d: number) => M.l + ((Math.log(d) - Math.log(D_MIN)) / (Math.log(D_MAX) - Math.log(D_MIN))) * (W - M.l - M.r),
+    y: (s: number) => H - M.b - (s / S_MAX) * (H - M.t - M.b),
+    radius: (size: PipeSize) => g.dot[0] + Math.sqrt(kgPerMetre(size)) * g.dot[1],
+  };
+}
+
+const PHONE = '(max-width: 720px)';
+
+/** True on phone-width screens. False during server rendering and the first client render, so hydration matches. */
+function useCompact(): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
 
 interface Point {
   size: PipeSize;
@@ -44,11 +72,15 @@ export function SizeChart() {
   const [hovering, setHovering] = useState(false);
   // On touch screens a tap selects a size; the panel button opens it.
   const touchRef = useRef(false);
+  const compact = useCompact();
+  const g = compact ? GEOMETRY.compact : GEOMETRY.wide;
+  const { W, H, M } = g;
+  const { x, y, radius } = useMemo(() => scales(g), [g]);
 
   const points = useMemo<Point[]>(() => {
     const ordered = [...pipeSizes].sort((a, b) => a.d - b.d || a.s - b.s);
     return ordered.map((size, order) => ({ size, cx: x(size.d), cy: y(size.s), r: radius(size), kg: kgPerMetre(size), order }));
-  }, []);
+  }, [x, y, radius]);
   const drawOrder = useMemo(() => [...points].sort((a, b) => b.r - a.r), [points]);
   const maxKg = useMemo(() => Math.max(...points.map((p) => p.kg)), [points]);
   const heaviest = useMemo(() => points.reduce((a, b) => (b.kg > a.kg ? b : a)), [points]);
@@ -71,7 +103,7 @@ export function SizeChart() {
         best = p;
       }
     }
-    return bestD < 70 ? best : null;
+    return bestD < g.hit ? best : null;
   };
 
   const onMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -144,7 +176,7 @@ export function SizeChart() {
             <svg
               ref={svgRef}
               viewBox={`0 0 ${W} ${H}`}
-              className={cx('schart__svg', hovering && 'is-hovering')}
+              className={cx('schart__svg', compact && 'schart__svg--compact', hovering && 'is-hovering')}
               role="img"
               aria-label={c.label}
               tabIndex={0}
@@ -180,7 +212,7 @@ export function SizeChart() {
                 {Y_TICKS.map((s, i) => (
                   <g key={`y${s}`} style={{ '--k': i } as CSSProperties}>
                     <line x1={M.l} x2={W - M.r} y1={y(s)} y2={y(s)} pathLength={1} />
-                    <text x={M.l - 14} y={y(s) + 4} textAnchor="end">
+                    <text x={M.l - (compact ? 8 : 14)} y={y(s) + 4} textAnchor="end">
                       {s}
                     </text>
                   </g>
@@ -188,7 +220,8 @@ export function SizeChart() {
                 {X_TICKS.map((d, i) => (
                   <g key={`x${d}`} style={{ '--k': i } as CSSProperties}>
                     <line x1={x(d)} x2={x(d)} y1={M.t} y2={H - M.b} pathLength={1} className="schart__vline" />
-                    <text x={x(d)} y={H - M.b + 24} textAnchor="middle">
+                    {/* A number the active size's tag would cover is left out. */}
+                    <text x={x(d)} y={H - M.b + (compact ? 20 : 24)} textAnchor="middle" className={cx(d !== current.size.d && Math.abs(x(d) - current.cx) < g.xTag / 2 + 14 && 'is-covered')}>
                       {d}
                     </text>
                   </g>
@@ -198,18 +231,33 @@ export function SizeChart() {
               {/* Cold-drawn | hot-rolled */}
               <g className="schart__zones">
                 <line x1={split} x2={split} y1={M.t} y2={H - M.b} />
-                <text x={split - 12} y={M.t - 26} textAnchor="end">
-                  {sel.coldDrawn} · 16–51
-                </text>
-                <text x={split + 12} y={M.t - 26} textAnchor="start" className="is-hot">
-                  {sel.hotRolled} · 57–530
-                </text>
+                {compact ? (
+                  <>
+                    <text x={split - 6} y={M.t - 28} textAnchor="end">
+                      <tspan x={split - 6}>{sel.coldDrawn}</tspan>
+                      <tspan x={split - 6} dy="14">16–51</tspan>
+                    </text>
+                    <text x={split + 6} y={M.t - 28} textAnchor="start" className="is-hot">
+                      <tspan x={split + 6}>{sel.hotRolled}</tspan>
+                      <tspan x={split + 6} dy="14">57–530</tspan>
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    <text x={split - 12} y={M.t - 26} textAnchor="end">
+                      {sel.coldDrawn} · 16–51
+                    </text>
+                    <text x={split + 12} y={M.t - 26} textAnchor="start" className="is-hot">
+                      {sel.hotRolled} · 57–530
+                    </text>
+                  </>
+                )}
               </g>
 
               <text className="schart__axis" x={(M.l + W - M.r) / 2} y={H - 8} textAnchor="middle">
                 {c.xAxis}
               </text>
-              <text className="schart__axis" x={M.l - 14} y={M.t - 26} textAnchor="start">
+              <text className="schart__axis" x={compact ? 0 : M.l - 14} y={compact ? 12 : M.t - 26} textAnchor="start">
                 {c.yAxis}
               </text>
 
@@ -217,12 +265,12 @@ export function SizeChart() {
               <g className="schart__cross" style={{ '--cx': `${current.cx}px`, '--cy': `${current.cy}px` } as CSSProperties}>
                 <line x1={M.l} x2={current.cx} y1={current.cy} y2={current.cy} />
                 <line x1={current.cx} x2={current.cx} y1={current.cy} y2={H - M.b} />
-                <rect x={current.cx - 30} y={H - M.b + 8} width="60" height="24" rx="2" />
-                <text x={current.cx} y={H - M.b + 25} textAnchor="middle">
+                <rect x={current.cx - g.xTag / 2} y={H - M.b + (compact ? 6 : 8)} width={g.xTag} height={compact ? 20 : 24} rx="2" />
+                <text x={current.cx} y={H - M.b + (compact ? 20 : 25)} textAnchor="middle">
                   {n(current.size.d)}
                 </text>
-                <rect x={M.l - 50} y={current.cy - 12} width="44" height="24" rx="2" />
-                <text x={M.l - 28} y={current.cy + 5} textAnchor="middle">
+                <rect x={M.l - g.yTag - (compact ? 3 : 6)} y={current.cy - (compact ? 10 : 12)} width={g.yTag} height={compact ? 20 : 24} rx="2" />
+                <text x={M.l - g.yTag / 2 - (compact ? 3 : 6)} y={current.cy + (compact ? 4 : 5)} textAnchor="middle">
                   {n(current.size.s, 1)}
                 </text>
               </g>
@@ -244,9 +292,9 @@ export function SizeChart() {
 
               {/* Active point */}
               <g className="schart__active" key={current.size.id}>
-                <circle cx={current.cx} cy={current.cy} r={current.r + 10} className="schart__halo" filter="url(#schart-glow)" />
-                <circle cx={current.cx} cy={current.cy} r={current.r + 5} className="schart__ring" />
-                <circle cx={current.cx} cy={current.cy} r={current.r + 16} className="schart__pulse" />
+                <circle cx={current.cx} cy={current.cy} r={current.r + (compact ? 6 : 10)} className="schart__halo" filter="url(#schart-glow)" />
+                <circle cx={current.cx} cy={current.cy} r={current.r + (compact ? 3 : 5)} className="schart__ring" />
+                <circle cx={current.cx} cy={current.cy} r={current.r + (compact ? 10 : 16)} className="schart__pulse" />
               </g>
             </svg>
             </div>

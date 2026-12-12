@@ -1,7 +1,7 @@
-import { seamlessSizes } from '../data/pipe-sizes';
+import { pipeStandard, seamlessSizes, type PipeStandard } from '../data/pipe-sizes';
 import type { Lang } from '../i18n/types';
 
-/** Density of carbon steel used for theoretical pipe weight (GOST 8732-78 tables use 7.85 g/cm³). */
+/** Density of carbon steel used for theoretical pipe weight (the GOST tables use 7.85 g/cm³). */
 export const STEEL_DENSITY = 7.85;
 
 export type PipeKind = 'cold' | 'hot';
@@ -12,13 +12,15 @@ export interface PipeSize {
   /** Wall thickness, mm. */
   s: number;
   kind: PipeKind;
+  /** Number of the GOST the price list gives for this size. */
+  standard: PipeStandard;
   /** Stable id used in URLs: "108x4", "57x3.5". */
   id: string;
 }
 
 export const pipeSizes: PipeSize[] = [
-  ...seamlessSizes.cold.map(([d, s]) => ({ d, s, kind: 'cold' as const, id: `${d}x${s}` })),
-  ...seamlessSizes.hot.map(([d, s]) => ({ d, s, kind: 'hot' as const, id: `${d}x${s}` })),
+  ...seamlessSizes.cold.map(([d, s]) => ({ d, s, kind: 'cold' as const, standard: pipeStandard('cold', d), id: `${d}x${s}` })),
+  ...seamlessSizes.hot.map(([d, s]) => ({ d, s, kind: 'hot' as const, standard: pipeStandard('hot', d), id: `${d}x${s}` })),
 ];
 
 export const DEFAULT_PIPE = pipeSizes.find((size) => size.id === '108x4') ?? pipeSizes[0];

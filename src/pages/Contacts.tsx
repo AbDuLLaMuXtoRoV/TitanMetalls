@@ -2,6 +2,7 @@ import { QuoteForm } from '../components/QuoteForm';
 import { ButtonAnchor } from '../components/ui/Button';
 import { ArrowUpRight } from '../components/ui/Icons';
 import { PageHero } from '../components/ui/PageHero';
+import { PhoneNumbers } from '../components/ui/PhoneNumbers';
 import { Reveal } from '../components/ui/Reveal';
 import { SITE } from '../data/site';
 import { useSeo } from '../hooks/useSeo';
@@ -14,12 +15,12 @@ const YANDEX_LANG = { en: 'en_US', ru: 'ru_RU', uz: 'uz_UZ' } as const;
 function ContactMap() {
   const { t, lang } = useI18n();
   const c = t.contacts;
-  const { orgId, href, lon, lat } = SITE.yandexMaps;
+  const { orgName, orgId, href, lon, lat } = SITE.yandexMaps;
   return (
     <figure className="cmap">
       <iframe
         className="cmap__frame"
-        src={`https://yandex.uz/map-widget/v1/org/titan_metalls/${orgId}/?ll=${lon}%2C${lat}&z=16&lang=${YANDEX_LANG[lang]}`}
+        src={`https://yandex.uz/map-widget/v1/org/${orgName}/${orgId}/?ll=${lon}%2C${lat}&z=16&lang=${YANDEX_LANG[lang]}`}
         title={c.mapLabel}
         loading="lazy"
         allowFullScreen
@@ -48,9 +49,7 @@ export default function Contacts() {
           <div className="contacts__list">
             <Reveal className="contact contact--phone">
               <h2 className="contact__label">{t.common.phone}</h2>
-              <a href={SITE.phone.href} className="contact__phone">
-                {SITE.phone.display}
-              </a>
+              <PhoneNumbers className="contact__phones" linkClassName="contact__phone" />
             </Reveal>
             <Reveal className="contact" delay={60}>
               <h2 className="contact__label">Telegram</h2>

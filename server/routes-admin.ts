@@ -1,18 +1,11 @@
+import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import {
-  INQUIRY_STATUSES,
-  LANGS,
-  ROLE_LABELS,
-  ROLE_PERMISSIONS,
-  type Lang,
-  type ProductSnap,
-  type Role,
-} from '../shared/types.ts';
-import { PAGES } from '../shared/pages.ts';
+import { INQUIRY_STATUSES, LANGS, ROLE_LABELS, ROLE_PERMISSIONS, type Lang, type Role } from '../shared/types.ts';
 import {
   can,
   clearRateLimit,
   clientIp,
+  endOtherSessions,
   endSession,
   hashPassword,
   passwordProblem,
@@ -25,38 +18,50 @@ import {
   verifyPassword,
   type AppEnv,
 } from './auth.ts';
-import {
-  contentVersion,
-  logActivity,
-  mediaChanged,
-  publishEntity,
-  publishSingleton,
-  restoreVersion,
-  setStatus,
-  versionsOf,
-} from './content.ts';
 import { all, get, now, run, tx } from './db.ts';
-import {
-  TABLES,
-  ValidationError,
-  createEntity,
-  entityLabel,
-  loadEntity,
-  loadSingleton,
-  saveEntity,
-  saveSingleton,
-  validateEntity,
-  validateSingleton,
-  type EntityType,
-  type SingletonType,
-} from './entities.ts';
 import { UploadError, createMedia, deleteMediaFiles, mediaRefs, replaceMedia, toRef, type MediaRow } from './media.ts';
 import { broadcast, eventsSince } from './events.ts';
 import { eventStream, unreadInquiries } from './routes-public.ts';
+import {
+  PAGE_DOCS,
+  ValidationError,
+  catalogCounts,
+  contentChanged,
+  contentVersion,
+  createProduct,
+  deleteProduct,
+  docInfo,
+  docLabel,
+  logActivity,
+  mediaUsage,
+  pageDoc,
+  pageList,
+  pageSections,
+  pageSnap,
+  pendingChanges,
+  photosDoc,
+  productExists,
+  productList,
+  productOptions,
+  productOriginalPhoto,
+  productSnap,
+  publishDoc,
+  reorderProducts,
+  restoreDoc,
+  saveProduct,
+  savePage,
+  savePhotos,
+  saveSettings,
+  settingsSections,
+  settingsSnap,
+} from './site-docs.ts';
 
 /* ================================================================== auth */
 
 export const authApi = new Hono<AppEnv>();
+
+/** Checked in place of a real hash when the email has no account. */
+const UNKNOWN_USER_HASH = hashPassword(crypto.randomBytes(24).toString('base64'));
 
 authApi.post('/login', async (c) => {
   if (c.req.header('x-requested-with') !== 'titan-admin') return c.json({ error: 'Missing request header.' }, 403);
@@ -72,8 +77,10 @@ authApi.post('/login', async (c) => {
   const wait = rateLimit(key, 6, 15 * 60_000);
   if (wait) return c.json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` }, 429);
   const user = get<{ id: number; password_hash: string; active: number; name: string }>('SELECT id, password_hash, active, name FROM users WHERE email = ?', email);
-  // Same message for unknown email, wrong password and disabled account.
-  if (!user || !verifyPassword(password, user.password_hash) || !user.active) {
+  // Same message for unknown email, wrong password and disabled account — and the same amount of
+  // work, so the response time does not reveal which emails have an account.
+  const matches = verifyPassword(password, user?.password_hash ?? UNKNOWN_USER_HASH);
+  if (!user || !matches || !user.active) {
     return c.json({ error: 'Email or password is incorrect.' }, 401);
   }
   clearRateLimit(key);
@@ -123,17 +130,15 @@ async function jsonBody(c: { req: { json: () => Promise<unknown> } }): Promise<u
 /* ------------------------------------------------------------------ overview */
 
 adminApi.get('/overview', (c) => {
-  const count = (sql: string) => get<{ n: number }>(sql)?.n ?? 0;
+  const catalog = catalogCounts();
   return c.json({
     counts: {
-      products: count('SELECT COUNT(*) AS n FROM products'),
-      productsPublished: count("SELECT COUNT(*) AS n FROM products WHERE status = 'published'"),
-      productsDraft: count("SELECT COUNT(*) AS n FROM products WHERE status = 'draft'"),
-      pages: count('SELECT COUNT(*) AS n FROM pages'),
-      newsPublished: count("SELECT COUNT(*) AS n FROM news WHERE status = 'published'"),
+      products: catalog.total,
+      productsVisible: catalog.visible,
+      pages: PAGE_DOCS.length,
       inquiriesUnread: unreadInquiries(),
-      pendingChanges:
-        count('SELECT (SELECT COUNT(*) FROM products WHERE has_changes = 1 AND status != \'archived\') + (SELECT COUNT(*) FROM pages WHERE has_changes = 1) + (SELECT COUNT(*) FROM news WHERE has_changes = 1 AND status != \'archived\') + (SELECT COUNT(*) FROM product_categories WHERE has_changes = 1) + (SELECT COUNT(*) FROM industries WHERE has_changes = 1) + (SELECT COUNT(*) FROM singletons WHERE has_changes = 1) AS n'),
+      inquiriesTotal: get<{ n: number }>('SELECT COUNT(*) AS n FROM inquiries')?.n ?? 0,
+      pendingChanges: pendingChanges(),
     },
     activity: all<{ id: number; action: string; entity_type: string; entity_id: number | null; entity_label: string; created_at: string; user: string | null }>(
       'SELECT a.*, u.name AS user FROM activity_logs a LEFT JOIN users u ON u.id = a.user_id WHERE a.action != \'signed in\' ORDER BY a.id DESC LIMIT 12',
@@ -161,217 +166,138 @@ adminApi.get('/activity', requirePermission('content.read'), (c) => {
   return c.json({ items, total, page, pages: Math.max(1, Math.ceil(total / size)) });
 });
 
-/* ------------------------------------------------------------------ list summaries */
+/* ------------------------------------------------------------------ pages: the texts of the website */
 
-function listEntities(type: EntityType) {
-  const media = mediaRefs();
-  const thumb = (id: number | null) => (id ? toRef(media.get(id), 'en')?.srcSet.split(', ')[0]?.split(' ')[0] ?? null : null);
-  if (type === 'product') {
-    return all<Record<string, unknown> & { image_id: number | null }>(
-      `SELECT p.id, p.slug, p.status, p.has_changes, p.updated_at, p.sort_order, p.image_id, p.featured, p.category_id,
-              t.name, ct.name AS category, (SELECT GROUP_CONCAT(lang || ':' || (name != '' AND short != '')) FROM product_translations WHERE product_id = p.id) AS langs
-         FROM products p
-         LEFT JOIN product_translations t ON t.product_id = p.id AND t.lang = 'en'
-         LEFT JOIN product_category_translations ct ON ct.category_id = p.category_id AND ct.lang = 'en'
-        ORDER BY p.sort_order, p.id`,
-    ).map((r) => ({ ...r, thumb: thumb(r.image_id) }));
-  }
-  if (type === 'category') {
-    return all<Record<string, unknown> & { image_id: number | null }>(
-      `SELECT c.id, c.slug, c.status, c.has_changes, c.updated_at, c.sort_order, c.image_id, t.name,
-              (SELECT COUNT(*) FROM products WHERE category_id = c.id) AS products,
-              (SELECT GROUP_CONCAT(lang || ':' || (name != '')) FROM product_category_translations WHERE category_id = c.id) AS langs
-         FROM product_categories c LEFT JOIN product_category_translations t ON t.category_id = c.id AND t.lang = 'en'
-        ORDER BY c.sort_order, c.id`,
-    ).map((r) => ({ ...r, thumb: thumb(r.image_id) }));
-  }
-  if (type === 'industry') {
-    return all<Record<string, unknown> & { image_id: number | null }>(
-      `SELECT i.id, i.slug, i.status, i.has_changes, i.updated_at, i.sort_order, i.image_id, t.name,
-              (SELECT GROUP_CONCAT(lang || ':' || (name != '')) FROM industry_translations WHERE industry_id = i.id) AS langs
-         FROM industries i LEFT JOIN industry_translations t ON t.industry_id = i.id AND t.lang = 'en'
-        ORDER BY i.sort_order, i.id`,
-    ).map((r) => ({ ...r, thumb: thumb(r.image_id) }));
-  }
-  if (type === 'news') {
-    return all<Record<string, unknown> & { image_id: number | null }>(
-      `SELECT n.id, n.slug, n.status, n.has_changes, n.updated_at, n.published_on, n.author, n.category, n.is_demo, n.image_id, t.title AS name,
-              (SELECT GROUP_CONCAT(lang || ':' || (title != '' AND excerpt != '')) FROM news_translations WHERE news_id = n.id) AS langs
-         FROM news n LEFT JOIN news_translations t ON t.news_id = n.id AND t.lang = 'en'
-        ORDER BY n.published_on DESC, n.id DESC`,
-    ).map((r) => ({ ...r, thumb: thumb(r.image_id) }));
-  }
-  const rows = all<{ id: number; key: string; status: string; has_changes: number; updated_at: string }>('SELECT id, key, status, has_changes, updated_at FROM pages');
-  return PAGES.map((def) => {
-    const row = rows.find((r) => r.key === def.key);
-    return { ...row, name: def.label, path: def.path, sections: def.sections.length };
-  }).filter((r) => r.id);
-}
+adminApi.get('/pages', requirePermission('content.read'), (c) => c.json({ items: pageList() }));
 
-/* ------------------------------------------------------------------ generic entity routes */
-
-const ROUTES: Record<string, EntityType> = { products: 'product', categories: 'category', industries: 'industry', news: 'news', pages: 'page' };
-
-for (const [path, type] of Object.entries(ROUTES)) {
-  const table = TABLES[type];
-  const meta = (id: number) =>
-    get<{ status: string; has_changes: number; updated_at: string; published_version_id: number | null; updated_by_name: string | null }>(
-      `SELECT t.status, t.has_changes, t.updated_at, t.published_version_id, u.name AS updated_by_name FROM ${table} t LEFT JOIN users u ON u.id = t.updated_by WHERE t.id = ?`,
-      id,
-    );
-
-  adminApi.get(`/${path}`, requirePermission('content.read'), (c) => c.json({ items: listEntities(type) }));
-
-  adminApi.get(`/${path}/:id`, requirePermission('content.read'), (c) => {
-    const id = idParam(c.req.param('id'));
-    const info = meta(id);
-    if (!info) return c.json({ error: 'Not found.' }, 404);
-    return c.json({ id, snap: loadEntity(type, id), meta: info, versions: versionsOf(type, id) });
-  });
-
-  if (type !== 'page') {
-    adminApi.post(`/${path}`, requirePermission('content.write'), async (c) => {
-      const user = c.get('user');
-      const snap = validateEntity(type, await jsonBody(c), null);
-      const id = createEntity(type, snap, user.id);
-      logActivity(user.id, 'created', type, id, entityLabel(type, snap));
-      return c.json({ id }, 201);
-    });
-
-    adminApi.delete(`/${path}/:id`, requirePermission('content.publish'), (c) => {
-      const user = c.get('user');
-      const id = idParam(c.req.param('id'));
-      const snap = loadEntity(type, id);
-      if (type === 'category') {
-        const used = get<{ n: number }>('SELECT COUNT(*) AS n FROM products WHERE category_id = ?', id)?.n ?? 0;
-        if (used) return c.json({ error: `This category still contains ${used} product${used === 1 ? '' : 's'}. Move them to another category first.` }, 409);
-      }
-      const wasLive = get<{ status: string }>(`SELECT status FROM ${table} WHERE id = ?`, id)?.status === 'published';
-      tx(() => {
-        run(`DELETE FROM ${table} WHERE id = ?`, id);
-        run('DELETE FROM content_versions WHERE entity_type = ? AND entity_id = ?', type, id);
-        logActivity(user.id, 'deleted', type, null, entityLabel(type, snap));
-      });
-      if (wasLive) mediaChanged();
-      return c.json({ ok: true });
-    });
-
-    adminApi.post(`/${path}/reorder`, requirePermission('content.write'), async (c) => {
-      const body = (await jsonBody(c)) as { ids?: unknown };
-      const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter(Number.isInteger) : [];
-      tx(() => ids.forEach((id, index) => run(`UPDATE ${table} SET sort_order = ? WHERE id = ?`, index, id)));
-      logActivity(c.get('user').id, 'reordered', type, null, `${path}`);
-      mediaChanged(); // order applies to the live site immediately
-      return c.json({ ok: true });
-    });
-  }
-
-  adminApi.put(`/${path}/:id`, requirePermission('content.write'), async (c) => {
-    const user = c.get('user');
-    const id = idParam(c.req.param('id'));
-    if (!meta(id)) return c.json({ error: 'Not found.' }, 404);
-    const snap = validateEntity(type, await jsonBody(c), id);
-    saveEntity(type, id, snap, user.id);
-    logActivity(user.id, 'updated', type, id, entityLabel(type, snap));
-    return c.json({ ok: true, meta: meta(id) });
-  });
-
-  adminApi.post(`/${path}/:id/publish`, requirePermission('content.publish'), (c) => {
-    const id = idParam(c.req.param('id'));
-    publishEntity(type, id, c.get('user').id);
-    return c.json({ ok: true, meta: meta(id), versions: versionsOf(type, id) });
-  });
-
-  adminApi.post(`/${path}/:id/unpublish`, requirePermission('content.publish'), (c) => {
-    const id = idParam(c.req.param('id'));
-    setStatus(type, id, 'draft', c.get('user').id);
-    return c.json({ ok: true, meta: meta(id) });
-  });
-
-  adminApi.post(`/${path}/:id/archive`, requirePermission('content.publish'), (c) => {
-    const id = idParam(c.req.param('id'));
-    setStatus(type, id, 'archived', c.get('user').id);
-    return c.json({ ok: true, meta: meta(id) });
-  });
-
-  adminApi.post(`/${path}/:id/versions/:vid/restore`, requirePermission('content.write'), (c) => {
-    const id = idParam(c.req.param('id'));
-    restoreVersion(type, id, idParam(c.req.param('vid')), c.get('user').id);
-    return c.json({ ok: true, snap: loadEntity(type, id), meta: meta(id) });
-  });
-}
-
-adminApi.post('/products/:id/duplicate', requirePermission('content.write'), (c) => {
-  const user = c.get('user');
-  const source = loadEntity('product', idParam(c.req.param('id'))) as ProductSnap;
-  let slug = `${source.slug}-copy`;
-  for (let n = 2; get('SELECT id FROM products WHERE slug = ?', slug); n++) slug = `${source.slug}-copy-${n}`;
-  const copy: ProductSnap = structuredClone(source);
-  copy.slug = slug;
-  copy.featured = false;
-  for (const lang of LANGS) copy.tr[lang].name = copy.tr[lang].name ? `${copy.tr[lang].name} (copy)` : '';
-  const id = createEntity('product', copy, user.id);
-  logActivity(user.id, 'duplicated', 'product', id, copy.tr.en.name);
-  return c.json({ id }, 201);
+adminApi.get('/pages/:key', requirePermission('content.read'), (c) => {
+  const def = pageDoc(c.req.param('key'));
+  if (!def) return c.json({ error: 'Not found.' }, 404);
+  const { prefixes: _prefixes, ...page } = def;
+  return c.json({ snap: pageSnap(def), page, sections: pageSections(def), ...docInfo('page', def.key) });
 });
 
-/* ------------------------------------------------------------------ singletons: navigation, settings, translations */
+adminApi.put('/pages/:key', requirePermission('content.write'), async (c) => {
+  const def = pageDoc(c.req.param('key'));
+  if (!def) return c.json({ error: 'Not found.' }, 404);
+  const user = c.get('user');
+  savePage(def, await jsonBody(c), user.id);
+  logActivity(user.id, 'updated', 'page', null, def.label);
+  return c.json({ ok: true, meta: docInfo('page', def.key).meta });
+});
 
-const SINGLETON_PERMISSION: Record<SingletonType, 'content.write' | 'settings.write'> = {
-  navigation: 'content.write',
-  settings: 'settings.write',
-  translations: 'content.write',
-};
+adminApi.post('/pages/:key/publish', requirePermission('content.publish'), (c) => {
+  const def = pageDoc(c.req.param('key'));
+  if (!def) return c.json({ error: 'Not found.' }, 404);
+  publishDoc('page', def.key, c.get('user').id);
+  return c.json({ ok: true, ...docInfo('page', def.key) });
+});
 
-for (const type of ['navigation', 'settings', 'translations'] as SingletonType[]) {
-  const meta = () =>
-    get<{ has_changes: number; updated_at: string; updated_by_name: string | null; published_version_id: number | null }>(
-      'SELECT s.has_changes, s.updated_at, s.published_version_id, u.name AS updated_by_name FROM singletons s LEFT JOIN users u ON u.id = s.updated_by WHERE s.key = ?',
-      type,
-    ) ?? { has_changes: 1, updated_at: now(), updated_by_name: null, published_version_id: null };
+adminApi.post('/pages/:key/versions/:vid/restore', requirePermission('content.write'), (c) => {
+  const def = pageDoc(c.req.param('key'));
+  if (!def) return c.json({ error: 'Not found.' }, 404);
+  restoreDoc('page', def.key, idParam(c.req.param('vid')), c.get('user').id);
+  return c.json({ ok: true, snap: pageSnap(def), meta: docInfo('page', def.key).meta });
+});
 
-  adminApi.get(`/${type}`, requirePermission('content.read'), (c) => c.json({ snap: loadSingleton(type), meta: meta(), versions: versionsOf(type, 0) }));
+/* ------------------------------------------------------------------ products: the catalogue categories */
 
-  adminApi.put(`/${type}`, requirePermission(SINGLETON_PERMISSION[type]), async (c) => {
-    const user = c.get('user');
-    saveSingleton(type, validateSingleton(type, await jsonBody(c)), user.id);
-    logActivity(user.id, 'updated', type, null, type === 'settings' ? 'General settings' : type === 'navigation' ? 'Navigation' : 'Translations');
-    return c.json({ ok: true, meta: meta() });
-  });
+adminApi.get('/products', requirePermission('content.read'), (c) => c.json({ items: productList(), options: productOptions() }));
 
-  adminApi.post(`/${type}/publish`, requirePermission(type === 'settings' ? 'settings.write' : 'content.publish'), (c) => {
-    publishSingleton(type, c.get('user').id);
-    return c.json({ ok: true, meta: meta(), versions: versionsOf(type, 0) });
-  });
+adminApi.post('/products', requirePermission('content.write'), async (c) => {
+  const user = c.get('user');
+  const snap = createProduct(await jsonBody(c), user.id);
+  logActivity(user.id, 'created', 'product', null, snap.tr.en.name || snap.slug);
+  return c.json({ id: snap.slug }, 201);
+});
 
-  adminApi.post(`/${type}/versions/:vid/restore`, requirePermission(SINGLETON_PERMISSION[type]), (c) => {
-    restoreVersion(type, 0, idParam(c.req.param('vid')), c.get('user').id);
-    return c.json({ ok: true, snap: loadSingleton(type), meta: meta() });
-  });
-}
+adminApi.post('/products/reorder', requirePermission('content.publish'), async (c) => {
+  const body = (await jsonBody(c)) as { slugs?: unknown };
+  reorderProducts(body.slugs);
+  logActivity(c.get('user').id, 'reordered', 'catalogue', null, 'the catalogue');
+  return c.json({ ok: true });
+});
+
+adminApi.get('/products/:slug', requirePermission('content.read'), (c) => {
+  const slug = c.req.param('slug');
+  const snap = productExists(slug) ? productSnap(slug) : null;
+  if (!snap) return c.json({ error: 'Not found.' }, 404);
+  return c.json({ snap, options: productOptions(), original: productOriginalPhoto(slug), ...docInfo('product', slug) });
+});
+
+adminApi.put('/products/:slug', requirePermission('content.write'), async (c) => {
+  const slug = c.req.param('slug');
+  if (!productExists(slug)) return c.json({ error: 'Not found.' }, 404);
+  const user = c.get('user');
+  const snap = saveProduct(slug, await jsonBody(c), user.id);
+  logActivity(user.id, 'updated', 'product', null, snap.tr.en.name || slug);
+  return c.json({ ok: true, meta: docInfo('product', slug).meta });
+});
+
+adminApi.post('/products/:slug/publish', requirePermission('content.publish'), (c) => {
+  const slug = c.req.param('slug');
+  if (!productExists(slug)) return c.json({ error: 'Not found.' }, 404);
+  publishDoc('product', slug, c.get('user').id);
+  return c.json({ ok: true, ...docInfo('product', slug) });
+});
+
+adminApi.post('/products/:slug/versions/:vid/restore', requirePermission('content.write'), (c) => {
+  const slug = c.req.param('slug');
+  if (!productExists(slug)) return c.json({ error: 'Not found.' }, 404);
+  restoreDoc('product', slug, idParam(c.req.param('vid')), c.get('user').id);
+  return c.json({ ok: true, snap: productSnap(slug), meta: docInfo('product', slug).meta });
+});
+
+adminApi.delete('/products/:slug', requirePermission('content.publish'), (c) => {
+  const slug = c.req.param('slug');
+  if (!productExists(slug)) return c.json({ error: 'Not found.' }, 404);
+  const label = docLabel('product', slug);
+  deleteProduct(slug);
+  logActivity(c.get('user').id, 'deleted', 'product', null, label);
+  return c.json({ ok: true });
+});
+
+/* ------------------------------------------------------------------ site photographs and company settings */
+
+adminApi.get('/photos', requirePermission('content.read'), (c) => c.json({ ...photosDoc(), ...docInfo('photos', '') }));
+
+adminApi.put('/photos', requirePermission('content.write'), async (c) => {
+  const user = c.get('user');
+  savePhotos(await jsonBody(c), user.id);
+  logActivity(user.id, 'updated', 'photos', null, 'Site photographs');
+  return c.json({ ok: true, meta: docInfo('photos', '').meta });
+});
+
+adminApi.post('/photos/publish', requirePermission('content.publish'), (c) => {
+  publishDoc('photos', '', c.get('user').id);
+  return c.json({ ok: true, ...docInfo('photos', '') });
+});
+
+adminApi.post('/photos/versions/:vid/restore', requirePermission('content.write'), (c) => {
+  restoreDoc('photos', '', idParam(c.req.param('vid')), c.get('user').id);
+  return c.json({ ok: true, snap: photosDoc().snap, meta: docInfo('photos', '').meta });
+});
+
+adminApi.get('/settings', requirePermission('content.read'), (c) => c.json({ snap: settingsSnap(), sections: settingsSections(), ...docInfo('settings', '') }));
+
+adminApi.put('/settings', requirePermission('settings.write'), async (c) => {
+  const user = c.get('user');
+  saveSettings(await jsonBody(c), user.id);
+  logActivity(user.id, 'updated', 'settings', null, 'Company settings');
+  return c.json({ ok: true, meta: docInfo('settings', '').meta });
+});
+
+adminApi.post('/settings/publish', requirePermission('settings.write'), (c) => {
+  publishDoc('settings', '', c.get('user').id);
+  return c.json({ ok: true, ...docInfo('settings', '') });
+});
+
+adminApi.post('/settings/versions/:vid/restore', requirePermission('settings.write'), (c) => {
+  restoreDoc('settings', '', idParam(c.req.param('vid')), c.get('user').id);
+  return c.json({ ok: true, snap: settingsSnap(), meta: docInfo('settings', '').meta });
+});
 
 /* ------------------------------------------------------------------ media */
-
-function mediaUsage(id: number): { type: string; label: string; where: 'draft' | 'published' }[] {
-  const uses: { type: string; label: string; where: 'draft' | 'published' }[] = [];
-  const draft = (type: string, rows: { label: string | null }[]) => rows.forEach((r) => uses.push({ type, label: r.label ?? '', where: 'draft' }));
-  draft('Product', all(`SELECT t.name AS label FROM products p LEFT JOIN product_translations t ON t.product_id = p.id AND t.lang = 'en' WHERE p.image_id = ? OR p.id IN (SELECT product_id FROM product_images WHERE media_id = ?)`, id, id));
-  draft('Category', all(`SELECT t.name AS label FROM product_categories c LEFT JOIN product_category_translations t ON t.category_id = c.id AND t.lang = 'en' WHERE c.image_id = ?`, id));
-  draft('Industry', all(`SELECT t.name AS label FROM industries i LEFT JOIN industry_translations t ON t.industry_id = i.id AND t.lang = 'en' WHERE i.image_id = ?`, id));
-  draft('News', all(`SELECT t.title AS label FROM news n LEFT JOIN news_translations t ON t.news_id = n.id AND t.lang = 'en' WHERE n.image_id = ?`, id));
-  draft('Page', all(`SELECT DISTINCT p.key AS label FROM pages p JOIN page_sections s ON s.page_id = p.id JOIN page_section_images i ON i.section_id = s.id WHERE i.media_id = ? UNION SELECT p.key FROM pages p JOIN seo_metadata m ON m.page_id = p.id WHERE m.og_image_id = ?`, id, id));
-  draft('Settings', all(`SELECT key AS label FROM company_settings WHERE key IN ('logoId', 'faviconId') AND value = ?`, String(id)));
-  // Live versions may still reference it even if the draft no longer does.
-  const live = all<{ entity_type: string; data: string }>(
-    `SELECT v.entity_type, v.data FROM content_versions v WHERE v.id IN (
-       SELECT published_version_id FROM products WHERE status = 'published' UNION SELECT published_version_id FROM product_categories WHERE status = 'published'
-       UNION SELECT published_version_id FROM industries WHERE status = 'published' UNION SELECT published_version_id FROM news WHERE status = 'published'
-       UNION SELECT published_version_id FROM pages WHERE status = 'published' UNION SELECT published_version_id FROM singletons)`,
-  );
-  const pattern = new RegExp(`"(imageId|ogImageId|logoId|faviconId)":"?${id}"?[,}]|"(images|gallery)":\\[[^\\]]*\\b${id}\\b`);
-  for (const v of live) if (pattern.test(v.data)) uses.push({ type: v.entity_type, label: 'Published version', where: 'published' });
-  return uses;
-}
 
 adminApi.get('/media', requirePermission('content.read'), (c) => {
   const q = (c.req.query('q') ?? '').trim().toLowerCase();
@@ -426,7 +352,7 @@ adminApi.put('/media/:id', requirePermission('media.write'), async (c) => {
   }
   run('UPDATE media SET updated_at = ? WHERE id = ?', now(), id);
   logActivity(c.get('user').id, 'updated', 'media', id, 'Alt text');
-  mediaChanged();
+  contentChanged();
   return c.json({ ok: true });
 });
 
@@ -441,7 +367,7 @@ adminApi.post('/media/:id/replace', requirePermission('media.write'), async (c) 
     return c.json({ error: error instanceof UploadError ? error.message : 'Could not process this image.' }, 422);
   }
   logActivity(c.get('user').id, 'replaced', 'media', id, file.name);
-  mediaChanged();
+  contentChanged();
   return c.json({ ok: true });
 });
 
@@ -608,67 +534,8 @@ adminApi.post('/account/password', async (c) => {
   const problem = passwordProblem(body.password as string);
   if (problem) throw new ValidationError(problem, 'password');
   run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(body.password as string), me.id);
+  // Whoever else was signed in with the old password is signed out; this browser stays in.
+  endOtherSessions(c, me.id);
   logActivity(me.id, 'changed password', 'user', me.id, me.name);
   return c.json({ ok: true });
-});
-
-/* ------------------------------------------------------------------ SEO overview */
-
-type SeoLangState = { title: string; description: string; fallbackTitle: string; fallbackDescription: string };
-
-/** Search-engine readiness of every page, product and news article (draft values), plus the site defaults. */
-adminApi.get('/seo', requirePermission('content.read'), (c) => {
-  const empty = (): Record<Lang, SeoLangState> =>
-    Object.fromEntries(LANGS.map((l) => [l, { title: '', description: '', fallbackTitle: '', fallbackDescription: '' }])) as Record<Lang, SeoLangState>;
-  type Row = { kind: 'page' | 'product' | 'news'; id: number; label: string; path: string; status: string; noindex: boolean; langs: Record<Lang, SeoLangState> };
-  const rows: Row[] = [];
-
-  const pageRows = all<{ id: number; key: string; status: string; noindex: number | null }>(
-    'SELECT p.id, p.key, p.status, m.noindex FROM pages p LEFT JOIN seo_metadata m ON m.page_id = p.id',
-  );
-  const pageTr = all<{ page_id: number; lang: Lang; title: string; description: string }>('SELECT page_id, lang, title, description FROM seo_metadata_translations');
-  for (const def of PAGES) {
-    const p = pageRows.find((r) => r.key === def.key);
-    if (!p) continue;
-    const langs = empty();
-    for (const t of pageTr.filter((t) => t.page_id === p.id)) Object.assign(langs[t.lang], { title: t.title, description: t.description });
-    rows.push({ kind: 'page', id: p.id, label: def.label, path: def.path, status: p.status, noindex: !!p.noindex, langs });
-  }
-
-  const products = all<{ id: number; slug: string; status: string }>('SELECT id, slug, status FROM products ORDER BY sort_order, id');
-  const productTr = all<{ product_id: number; lang: Lang; name: string; short: string; meta_title: string; meta_description: string }>(
-    'SELECT product_id, lang, name, short, meta_title, meta_description FROM product_translations',
-  );
-  for (const p of products) {
-    const langs = empty();
-    for (const t of productTr.filter((t) => t.product_id === p.id)) {
-      langs[t.lang] = { title: t.meta_title, description: t.meta_description, fallbackTitle: t.name, fallbackDescription: t.short };
-    }
-    rows.push({ kind: 'product', id: p.id, label: langs.en.fallbackTitle || p.slug, path: `/products/${p.slug}`, status: p.status, noindex: false, langs });
-  }
-
-  const news = all<{ id: number; slug: string; status: string }>('SELECT id, slug, status FROM news ORDER BY published_on DESC, id DESC');
-  const newsTr = all<{ news_id: number; lang: Lang; title: string; excerpt: string; meta_title: string; meta_description: string }>(
-    'SELECT news_id, lang, title, excerpt, meta_title, meta_description FROM news_translations',
-  );
-  for (const n of news) {
-    const langs = empty();
-    for (const t of newsTr.filter((t) => t.news_id === n.id)) {
-      langs[t.lang] = { title: t.meta_title, description: t.meta_description, fallbackTitle: t.title, fallbackDescription: t.excerpt };
-    }
-    rows.push({ kind: 'news', id: n.id, label: langs.en.fallbackTitle || n.slug, path: `/news/${n.slug}`, status: n.status, noindex: false, langs });
-  }
-
-  const setting = (key: string) => get<{ value: string }>('SELECT value FROM company_settings WHERE key = ?', key)?.value ?? '';
-  const settingTr = all<{ key: string; lang: Lang; value: string }>("SELECT key, lang, value FROM company_setting_translations WHERE key IN ('seoTitle', 'seoDescription')");
-  const defaults = Object.fromEntries(
-    LANGS.map((l) => [
-      l,
-      {
-        title: settingTr.find((s) => s.key === 'seoTitle' && s.lang === l)?.value ?? '',
-        description: settingTr.find((s) => s.key === 'seoDescription' && s.lang === l)?.value ?? '',
-      },
-    ]),
-  );
-  return c.json({ indexing: setting('indexing') === '1', defaults, rows });
 });

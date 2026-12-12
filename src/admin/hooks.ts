@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router';
 import { errorMessage, get } from './api';
+import { useT } from './i18n';
 
 /** GET with loading / error / reload. Keeps the previous data while reloading (no flicker). */
 export function useLoad<T>(path: string | null) {
@@ -37,21 +38,22 @@ export function useUnsavedWarning(dirty: boolean, confirm: (o: { title: string; 
   // Programmatic redirects after a successful save pass { state: { saved: true } } and are never blocked.
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname && !(nextLocation.state as { saved?: boolean } | null)?.saved);
   const asking = useRef(false);
+  const { t } = useT();
 
   useEffect(() => {
     if (blocker.state !== 'blocked' || asking.current) return;
     asking.current = true;
     void confirm({
-      title: 'Leave without saving?',
-      message: 'Your changes on this page have not been saved. If you leave now they will be lost.',
-      confirmLabel: 'Leave page',
+      title: t('Leave without saving?'),
+      message: t('Your changes on this page have not been saved. If you leave now they will be lost.'),
+      confirmLabel: t('Leave page'),
       danger: true,
     }).then((ok) => {
       asking.current = false;
       if (ok) blocker.proceed();
       else blocker.reset();
     });
-  }, [blocker, confirm]);
+  }, [blocker, confirm, t]);
 
   useEffect(() => {
     if (!dirty) return;
